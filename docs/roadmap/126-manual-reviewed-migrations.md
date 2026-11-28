@@ -1,6 +1,6 @@
 # 126. Migration chạy tay theo file SQL đã review, có rollback (2026-11-28)
 
-Trạng thái (2026-11-28): đã code và test (`metap`, `waap`), **chưa merge**. Hướng dẫn dùng:
+Trạng thái (2026-11-28): đã code, test và merge (`metap`, `waap`). Hướng dẫn dùng:
 [`docs/migrations.md`](../migrations.md).
 
 ## Vấn đề
