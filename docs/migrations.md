@@ -33,15 +33,15 @@ Tên service (`app.Options.Name`) là khoá trong sổ ghi. **Đổi tên servic
 | `migrate new <tên>` | không | file trong repo | cặp file trống để viết tay (migration dữ liệu...) |
 | `migrate up --dry-run` | có | không | in SQL sẽ chạy |
 | `migrate up` | có | DB | áp migration **nền** trước, rồi của service |
-| `migrate down [--steps N]` | có | không | **chỉ in** SQL rollback |
-| `migrate down [--steps N] --yes` | có | DB | rollback N migration mới nhất của service (mặc định 1) |
-| `migrate down --platform [--steps N] [--yes]` | có | DB | như trên cho migration nền |
+| `migrate down --to <version>` | có | không | **chỉ in**: tên database, SQL rollback, và dữ liệu sẽ mất |
+| `migrate down --to <version> --yes` | có | DB | đưa service về version đó: gỡ các migration mới hơn (`0` là gỡ hết). Chạy lại **không làm gì thêm** |
+| `migrate down --platform --to <version> […]` | có | DB | như trên cho migration nền |
 | `migrate baseline` | có | không | kiểm DB đã có đủ mọi thứ để "nhận" |
 | `migrate baseline --yes` | có | sổ ghi | ghi nhận mọi migration của service là đã áp, **không chạy SQL nào** |
 
 Cờ của `generate`: `--rename <schema.bảng>:<cũ>=<mới>` (lặp được), `--allow-type-change`, `--dir <thư mục>`.
 
-`db-migrate` (chỉ phần nền): `db-migrate [up]`, `db-migrate status`, `db-migrate down [--steps N] [--yes]`.
+`db-migrate` (chỉ phần nền): `db-migrate [up]`, `db-migrate status`, `db-migrate down --to <version> [--yes] [--allow-data-loss]`.
 
 ClickHouse: `analytics-api migrate status | up [--dry-run] | down [--steps N] [--yes] | retention [--yes]`.
 
@@ -96,9 +96,25 @@ Cột thêm mới mang unique, khoá ngoại: bản cũ không ghi cột đó, c
 ### 4.5 Rollback
 
 1. Dừng service.
-2. Dùng binary **bản mới** (nó mới có file down của migration đó): `migrate down` để xem SQL.
-3. Backup, rồi `migrate down --yes` (thêm `--steps N` nếu lùi nhiều).
+2. Dùng binary **bản mới** (nó mới có file down của migration đó): `migrate down --to <version muốn về>` để xem SQL và
+   phần **DATA THAT WILL BE LOST**. Chạy `down` không có `--to` sẽ liệt kê các version đang áp.
+3. Backup, rồi chạy lại cùng lệnh, thêm `--yes` và các cờ nó đòi.
 4. Deploy bản cũ.
+
+**Rào chắn.** Lệnh nêu **version đích**, không đếm số bước, nên gõ lại không gỡ thêm. (Bản đếm bước từng xoá toàn bộ
+bảng của management trên một database dev.)
+
+| Cờ | Cần khi |
+|---|---|
+| `--yes` | luôn luôn |
+| `--allow-data-loss` | có dòng dữ liệu sẽ mất, hoặc có câu lệnh **không đếm được** (`CASCADE`, `DROP SCHEMA`, `UPDATE`, khối `DO` có ghi) |
+| `--include-first` | gỡ cả migration đầu tiên, cái tạo ra mọi thứ các migration sau dựa vào |
+
+Báo cáo thiệt hại **đọc từ câu SQL** (`DROP TABLE`, `DROP COLUMN`, `TRUNCATE`, `DELETE`) rồi đếm dòng ngay trước khi chạy.
+File viết tay vẫn có thể phá dữ liệu theo cách nó không nhận ra, ví dụ gọi một hàm, hoặc đổi kiểu cột làm tròn giá trị.
+Lệnh **không tự backup**. `analytics-api migrate down` (ClickHouse) **chưa** có các rào chắn này.
+
+**Production:** ưu tiên sửa bằng một migration mới; dữ liệu đã mất thì khôi phục từ backup.
 
 **Rollback không khôi phục dữ liệu.** `down` xoá cột và bảng mà migration đã tạo, cùng dữ liệu trong đó (file ghi
 `DELETES DATA`). Đổi kiểu ngược lại có thể fail, hoặc giữ giá trị đã bị đổi dạng (ví dụ `7` thành `7.0000`).
