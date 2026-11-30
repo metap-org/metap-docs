@@ -5,7 +5,7 @@ tenancy, **không share DB nữa, mỗi tenant luôn một DB riêng**. Một s�
 chỉ cần đọc tenant id từ header (hay thứ tương tự) để resolve connection tới DB. Phần quản lý tenant và hạ tầng (infra context) nằm ở repo kia.
 Thêm: **không ép `tenant_id` vào đầu mọi index của entity nữa.**
 
-**Trạng thái (2026-11-30): P1, gộp danh tính, waap một DB và chuyển signup/support/recovery/quản lý tenant sang tenant-manager đã xong. P3 (bỏ `tenant_id` khỏi lõi) và P4 chủ dự án chốt bỏ qua: `tenant_id` còn là một giá trị hằng số trong lõi, token, rule-set và a-api của waap.** Điểm 1 và 2 ở §6 đã chốt; còn lại chưa được chủ dự án trả lời, mỗi điểm có đề xuất kèm lý do, và P1 không
+**Trạng thái (2026-11-30): P1, gộp danh tính, waap một DB, tenant-manager, P3 (bỏ `tenant_id` khỏi DB) và phần `Scope` của P4 đã xong; còn lại của P4 (tenant như khóa định tuyến trong token/`RequestContext`/`Router`, `PLATFORM_TENANT_ID`, `/platform/config*`, `low_code_*`, `control.*`) chưa làm.**
 phụ thuộc vào chúng. Xây trên roadmap 121 (`scope.Scope`) và 127 (entity ảo, `Scope` luôn có tenant).
 
 ## 1. Vấn đề (đo từ mã, 2026-11-30)
@@ -168,7 +168,9 @@ Kiểm riêng cho từng bước:
   - tenant-manager: signup tạo workspace (DB riêng, admin đầu tiên), resolve tenant theo `X-Tenant-ID` hoặc Host, `platform/` (support session, owner recovery) chạy trong DB của tenant (tenant-manager#2, #3). metap thêm `workspace.CreateFirstAdmin`, `tenancy.NewRouterForRegistry`, header `X-Tenant-ID` ở `/auth/login` (metap#117).
   - Gỡ khỏi metap: signup (`/auth/signup*`, khoá config, captcha; metap#118), `/platform/tenants*`, `/platform/support-sessions`, `/platform/owner-recovery*` cùng `internal/admin/tenants`, `support.Start` và nửa platform của `owner` (metap#119). Giữ lại vì tenant-manager import: `identity.CreateSignup/...`, bảng `metadata.signups`, `mail.SendSignupVerification`, `pkg/auth/captcha`, `workspace.CreateFirstAdmin`. Giữ phía tenant: `/admin/support-grants*`, `/admin/owner*`, `/platform/config*`.
   - platform-ui: gỡ trang signup, `PlatformTenantsPage`, `platformApi`, hook impersonation chết (platform-ui#30-#32).
-- **Bỏ qua theo chủ dự án:** P3 (bỏ `tenant_id` khỏi truy vấn, `Scope`, audit chain, ~38 bảng) và P4 (`PLATFORM_TENANT_ID`, tier `tenant_configs`, `TENANT_SCOPED_TABLES`). Lõi vẫn mang `tenant_id` như một giá trị; không sản phẩm nào bị chặn vì điều đó.
+- **P3 xong (metap#121, waap#106, tenant-manager#4):** migration `0064` bỏ `tenant_id` khỏi các bảng platform trong `metadata` (trừ `low_code_*`, `lowcode_*`, `reconciler_entity_*`, `control.*`), mọi khoá/index không còn nhắc tenant, mỗi DB một chuỗi audit (tính lại hash theo thời gian). Cột `tenant_id` của bảng entity cũng bỏ (reconciler, CRUD, planner, backfill). Tenant chỉ còn là **khóa định tuyến**: hàng DB không nói được tenant nào, nên đăng nhập, MFA, lời mời, SSO, OAuth2, API key đọc tenant từ request (`tenantctx`: header `X-Tenant-ID`, rồi `DefaultTenant`/`DEFAULT_TENANT_ID`); `cron-scheduler` nhận `DEFAULT_TENANT_ID`. Xoá nhân bản schema theo tenant. waap và tenant-manager sinh lại migration; `0064` lỗi nếu DB còn nhiều tenant (phải tách trước), cần backup.
+- **P4, phần Scope xong (metap#122, waap#107):** `scope.All()` thay `ForTenant`, `Plan` không có cột tenant, `ScopeFromPlan`/`Memory.Add` bỏ đối số tenant, ClickHouse `security_events` bỏ `tenant_id`; token đọc của a-api vẫn mang claim `tenantId` (hằng số của triển khai).
+- **Còn lại của P4:** `tenancy.Router`/`RequestContext.TenantID`/claim token vẫn mang tenant như khóa định tuyến (bỏ hẳn cần thiết kế lại điểm nối header → pool, chạm ~1100 chỗ), `PLATFORM_TENANT_ID` và `/platform/config*`, bảng `low_code_*`/`control.*`, hợp đồng rule-set control→edge (`tenantId`).
 - **Việc còn lại, không bắt buộc:** chưa chạy `migrate up` (metap 0062-0063, waap `0001_init` mới) trên DB thật nào, cần backup trước và dựng lại DB dev của waap; `/auth/me` chưa trả tên tenant nên thanh trên không hiện.
 
 ## 8. Phạm vi đo được (2026-11-30)
