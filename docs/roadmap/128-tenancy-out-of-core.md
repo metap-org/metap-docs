@@ -145,6 +145,18 @@ Kiểm riêng cho từng bước:
 - P2: test cô lập hai DB (một tenant không đọc được dòng tenant kia kể cả khi sai header); header lạ hoặc thiếu là 400/404 rõ ràng, không rơi về pool mặc định.
 - P3: truy vấn kế hoạch (`PlanList`, aggregate) không còn tham số `tenant_id`; bộ `virtualtest.Run` vẫn xanh với `Scope` không còn tenant.
 
+**Trạng thái thực hiện (2026-11-30):**
+
+- **P1-A xong** (metap#113, waap#101): index và unique không còn `tenant_id`, `uniqueScope` bị bỏ. waap có migration `0004`, chưa chạy `migrate up` trên DB nào.
+- **P1-B** (metap#114, chờ merge): `tenancy.NewSingleDatabaseRouter`, bật bằng `app.Options.SingleDatabase` hoặc `TENANCY_MODE=single`.
+  Khác thiết kế §3.1: không thêm interface `Connector`, vì `Router` với registry của nó đã là điểm nối đó.
+- **Repo tenancy là `metap-org/tenant-manager`** (một service metap, một DB riêng). Bước đầu (tenant-manager#1): entity `tm.tenants`,
+  `registry` (cắm vào `tenancy.NewRouter`; tenant lạ bị từ chối), `dsn` (DSN của DB tenant suy từ một template và id tenant, không lưu
+  secret theo tenant), `provision` (tạo, migrate, xoá DB tenant), action `provision`.
+  Khác thiết kế: tên DB suy ra từ id (`tenant_<32 hex>`), không có cột `dsnSecretRef`, nên không bản ghi nào trỏ tenant sang DB của tenant khác.
+- **Chưa làm:** gộp danh tính (3 PR), signup, support access, owner recovery, platform admin, tách tenant từ header hoặc host lúc đăng nhập,
+  và cho waap chạy `SingleDatabase` (cần quyết định gộp dữ liệu dev về một tenant hằng số).
+
 ## 8. Phạm vi đo được (2026-11-30)
 
 Grep thô, đủ để ước lượng, chưa phải danh sách từng hàm.
