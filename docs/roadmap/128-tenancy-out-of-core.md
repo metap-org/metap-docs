@@ -5,7 +5,7 @@ tenancy, **không share DB nữa, mỗi tenant luôn một DB riêng**. Một s�
 chỉ cần đọc tenant id từ header (hay thứ tương tự) để resolve connection tới DB. Phần quản lý tenant và hạ tầng (infra context) nằm ở repo kia.
 Thêm: **không ép `tenant_id` vào đầu mọi index của entity nữa.**
 
-**Trạng thái (2026-11-30): P1 và gộp danh tính (P2 phần metap) đã xong; đang làm waap một DB, bỏ `tenant_id` (P3) và chuyển signup/support/recovery sang tenant-manager (P2 phần tenancy).** Điểm 1 và 2 ở §6 đã chốt; còn lại chưa được chủ dự án trả lời, mỗi điểm có đề xuất kèm lý do, và P1 không
+**Trạng thái (2026-11-30): P1, gộp danh tính, waap một DB và chuyển signup/support/recovery/quản lý tenant sang tenant-manager đã xong. P3 (bỏ `tenant_id` khỏi lõi) và P4 chủ dự án chốt bỏ qua: `tenant_id` còn là một giá trị hằng số trong lõi, token, rule-set và a-api của waap.** Điểm 1 và 2 ở §6 đã chốt; còn lại chưa được chủ dự án trả lời, mỗi điểm có đề xuất kèm lý do, và P1 không
 phụ thuộc vào chúng. Xây trên roadmap 121 (`scope.Scope`) và 127 (entity ảo, `Scope` luôn có tenant).
 
 ## 1. Vấn đề (đo từ mã, 2026-11-30)
@@ -160,11 +160,16 @@ Kiểm riêng cho từng bước:
     có sẵn (khoá phiên đang mở vẫn dùng được; link đặt lại mật khẩu chưa dùng và thử thách MFA đang chờ bị xoá, người dùng xin lại); `0063` xoá bảng và đổi cột `identity_id` thành `user_id`. Cả hai có `.down.sql`.
   - Bỏ `POST /auth/switch-tenant`, `GET /me/tenants`, câu trả lời `selectTenant` của `/auth/login`, trường `sharedIdentity` và các guard "người ở nhiều tenant" khi đặt lại mật khẩu hoặc MFA.
   - `identity.Authenticate` nhận tenant: có tenant thì chỉ thử tài khoản của tenant đó; không có thì thử các tài khoản của địa chỉ đó (dùng gần nhất trước), tài khoản nào khớp mật khẩu thì vào.
-    Tên Go `Identity`/`IdentityID` giữ nguyên và nghĩa là tài khoản; đổi tên chỉ để cho đẹp nên bỏ qua.
+    Tên Go đã đổi sau đó (metap#120): `identity.Identity` → `Account`, `IdentityID` → `AccountID`, `FindIdentityByID/ByEmail` → `FindAccountByID/ByEmail`, `IdentityTenants` → `AccountTenants`, `IdentityOf` → `AccountOf`. Package vẫn là `identity`; cột DB `identity_id` trong migration cũ giữ nguyên (migration đã áp dụng không sửa).
   - Chưa chạy trên DB thật nào; backup trước khi `migrate up`. Bản down của `0063` chỉ dựng lại identities từ tài khoản mới nhất của mỗi địa chỉ.
   - `platform-ui` bỏ bộ chọn tenant và bước chọn tenant lúc đăng nhập; thanh trên không còn hiện tên tenant (cần thêm tên tenant vào `/auth/me` nếu muốn).
-- **Đang làm (2026-11-30):** waap chạy `SingleDatabase` (đập và dựng lại DB dev, billing xây lại trên `account`); P3 bỏ `tenant_id` khỏi lõi; signup, support access,
-  owner recovery, platform admin và tách tenant theo host/header chuyển sang tenant-manager (một agent làm song song, PR riêng).
+- **Xong (2026-11-30), phần còn lại của bước 4:**
+  - waap chạy `SingleDatabase` dưới một tenant id hằng số (`model.SingleTenantID`); khách hàng là `waf.accounts`, billing xây lại trên account, vận hành viên là role `admin` toàn hệ thống, giới hạn gói bật bằng `PLANS_ENFORCED=true`; migration gộp lại thành một `0001_init`; "tenant-wide" đổi thành "global"/"system-wide"; nhãn i18n portal; ẩn mục Platform Tenants (waap#102-#105).
+  - tenant-manager: signup tạo workspace (DB riêng, admin đầu tiên), resolve tenant theo `X-Tenant-ID` hoặc Host, `platform/` (support session, owner recovery) chạy trong DB của tenant (tenant-manager#2, #3). metap thêm `workspace.CreateFirstAdmin`, `tenancy.NewRouterForRegistry`, header `X-Tenant-ID` ở `/auth/login` (metap#117).
+  - Gỡ khỏi metap: signup (`/auth/signup*`, khoá config, captcha; metap#118), `/platform/tenants*`, `/platform/support-sessions`, `/platform/owner-recovery*` cùng `internal/admin/tenants`, `support.Start` và nửa platform của `owner` (metap#119). Giữ lại vì tenant-manager import: `identity.CreateSignup/...`, bảng `metadata.signups`, `mail.SendSignupVerification`, `pkg/auth/captcha`, `workspace.CreateFirstAdmin`. Giữ phía tenant: `/admin/support-grants*`, `/admin/owner*`, `/platform/config*`.
+  - platform-ui: gỡ trang signup, `PlatformTenantsPage`, `platformApi`, hook impersonation chết (platform-ui#30-#32).
+- **Bỏ qua theo chủ dự án:** P3 (bỏ `tenant_id` khỏi truy vấn, `Scope`, audit chain, ~38 bảng) và P4 (`PLATFORM_TENANT_ID`, tier `tenant_configs`, `TENANT_SCOPED_TABLES`). Lõi vẫn mang `tenant_id` như một giá trị; không sản phẩm nào bị chặn vì điều đó.
+- **Việc còn lại, không bắt buộc:** chưa chạy `migrate up` (metap 0062-0063, waap `0001_init` mới) trên DB thật nào, cần backup trước và dựng lại DB dev của waap; `/auth/me` chưa trả tên tenant nên thanh trên không hiện.
 
 ## 8. Phạm vi đo được (2026-11-30)
 
