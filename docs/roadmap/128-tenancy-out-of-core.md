@@ -1,0 +1,127 @@
+# 128. Tenancy ra khỏi lõi metap: mỗi tenant một DB, quản lý tenant ở repo riêng (ADR, P0 thiết kế)
+
+Chủ dự án nêu (2026-11-30): phần tenancy của metap gần như vô dụng. metap là **base**. Muốn tenancy thật thì tách hẳn **một repo khác** làm
+tenancy, **không share DB nữa, mỗi tenant luôn một DB riêng**. Một sản phẩm như waap thì không cần tenant gì cả; nếu bật chế độ tenant thì
+chỉ cần đọc tenant id từ header (hay thứ tương tự) để resolve connection tới DB. Phần quản lý tenant và hạ tầng (infra context) nằm ở repo kia.
+Thêm: **không ép `tenant_id` vào đầu mọi index của entity nữa.**
+
+**Trạng thái (2026-11-30): thiết kế (P0), chưa có mã.** Ba điểm ở §6 chưa được chủ dự án trả lời; mỗi điểm có đề xuất kèm lý do, và P1 không
+phụ thuộc vào chúng. Xây trên roadmap 121 (`scope.Scope`) và 127 (entity ảo, `Scope` luôn có tenant).
+
+## 1. Vấn đề (đo từ mã, 2026-11-30)
+
+- **Tenancy ăn vào khắp nơi.** 268 file Go (không tính test) nhắc tới tenant; 40 trong 62 migration có `tenant_id`; 56 chỗ gọi vào
+  `tenancy.Router`/`Begin(ctx, tenantID)`; `PLATFORM_TENANT_ID` (tenant giả `Uuid.Nil`) xuất hiện ở 9 chỗ để chứa danh tính platform admin.
+- **Chiến lược `Schema` (schema riêng cho mỗi tenant) chưa bao giờ chạy thật** (`CLAUDE.md`: mọi tenant `Schema` đang có đều dùng `public`).
+  Chỉ còn `DedicatedDb` là cô lập thật, nhưng nó là ngoại lệ chứ không phải đường chính: lõi vẫn viết cho "nhiều tenant trong một DB".
+- **Reconciler ép `tenant_id` vào index** (`pkg/reconciler/compile.go`): mỗi bảng có thêm một index chỉ trên `tenant_id`; `withTenantPrefix`
+  đặt `tenant_id` lên đầu index của mọi field và mọi index composite; `unique` mặc định bị scope theo tenant (`uniqueScope`), nên
+  `waf.zones.hostname` và `waf.domains.apexDomain` phải khai `uniqueScope: global` để giữ unique toàn nền tảng. Với một DB cho một tenant, toàn
+  bộ phần này thừa: index phình, unique mang nghĩa sai.
+- **Mọi truy vấn mang `tenant_id = $n`** (`PlanList`, aggregate, record policy), `scope.Scope` bắt buộc có tenant, audit chain tách theo tenant,
+  tầng cấu hình có tier `tenant_configs`. Đúng khi dùng chung DB, thừa khi mỗi tenant một DB.
+- **Phần quản lý tenant nằm trong lõi** (`pkg/tenancy`: registry, provisioning, `tenant_admin`, hostname, quyền platform admin;
+  `/platform/tenants*`, signup, owner recovery, support access) dù chỉ một loại sản phẩm cần.
+
+## 2. Đã chốt (lời chủ dự án)
+
+1. metap là base, **không có tenancy trong lõi** như một khái niệm nhiều-tenant-một-DB.
+2. Tenancy thật là **repo riêng**; mỗi tenant **luôn một DB riêng**, không share.
+3. Chế độ tenant của một sản phẩm: **đọc tenant id từ header (hay host) để resolve connection** tới DB của tenant. Không có chế độ khác.
+4. Quản lý tenant và infra context (tạo, tạm ngưng, xoá, provision DB, DSN, migrate hàng loạt) ở **repo tenancy**.
+5. **Index và unique của entity không còn tiền tố `tenant_id`.**
+6. Sản phẩm không cần tenant (ví dụ waap, theo lời chủ dự án) chạy **không có khái niệm tenant**.
+
+## 3. Thiết kế
+
+### 3.1 Điểm nối duy nhất
+
+Lõi chỉ biết một interface, nhận request và trả về nơi dữ liệu nằm:
+
+```go
+// pkg/db hoặc pkg/web (tên chốt ở P1)
+type Connector interface {
+	// Pool trả về pool của DB mà request này đọc ghi. Chế độ không tenant: một pool cố định.
+	Pool(ctx context.Context, r *http.Request) (*pgxpool.Pool, error)
+}
+```
+
+- Mặc định `SinglePool(pool)`: không tenant, không header.
+- Repo tenancy cung cấp `Connector` khác: đọc header (hay host), tra registry, trả pool của tenant (cache theo DSN, DSN lấy từ secret store).
+- `crud.TxBeginner` đã là interface nhỏ ở phía tiêu thụ; `*tenancy.Router` hiện thoả nó. Hướng đi: `TxBeginner` mới không nhận `tenantID`,
+  hoặc nhận một khoá không trong suốt do `Connector` định nghĩa (xem §6, điểm 3).
+
+### 3.2 Cái ở lại metap và cái chuyển đi
+
+| Ở lại metap (chạy trong một DB) | Chuyển sang repo tenancy |
+|---|---|
+| entity, CRUD, workflow, audit chain, outbox | registry tenant, provisioning, trạng thái tenant (active, suspended, xoá có thời gian giữ) |
+| user, role, policy, session, MFA, API key, SSO của **DB đó** | `/platform/tenants*`, platform admin, `PLATFORM_TENANT_ID` |
+| `Connector` (điểm nối) và `SinglePool` | resolve header, host, `tenant_hostnames`, cache pool, DSN trong secret store |
+| `migrate generate/up/down` cho **một** DB | chạy `migrate up` cho cả đội DB (fan-out), theo dõi tenant nào đã tới phiên bản nào |
+| `scope.Scope` (chiều `zone`, `account`...) | signup tạo tenant, owner recovery, support access (cần tenant để cấp quyền) |
+
+Hai dòng cuối bảng là **chưa kiểm** theo từng hàm: signup, owner recovery và support access hiện nằm trong `internal/admin`/`internal/signin`
+và gọi `tenancy` ở nhiều chỗ. P2 phải liệt kê chính xác trước khi chuyển (§7).
+
+### 3.3 Chế độ không tenant
+
+- `RequestContext.TenantID` vẫn tồn tại nhưng là **hằng số** (`uuid.Nil`) khi không có `Connector` tenant. Nhờ vậy `Scope`, audit, entity ảo
+  và mọi code đã viết xong không phải đổi chữ ký ở P1.
+- Truy vấn vẫn mang `tenant_id = <hằng số>`: thừa chứ không sai. Bỏ dần ở P3.
+- Phân quyền theo scope (`zone`, `account`) **không đổi**: đó là cô lập trong một DB, không phải tenancy.
+
+## 4. Index và unique (điểm riêng)
+
+- Reconciler không thêm index `tenant_id` riêng, không đặt `tenant_id` làm tiền tố index của field hay index composite.
+- `unique` chỉ còn nghĩa là unique trong DB. `uniqueScope` và `ResolveUniqueScope` bỏ; `uniqueScope: global` trong waap bỏ theo.
+- Cột `tenant_id`: ở chế độ không tenant là **cột trần** (không index, không nằm trong unique, không có trong điều kiện sinh mới), chờ P3 bỏ hẳn.
+- **Chuyển DB đang chạy:** index và unique hiện có mang tiền tố `tenant_id`, nên cần xây lại. Đây là migration nặng trên bảng lớn
+  (`CREATE INDEX CONCURRENTLY` rồi bỏ index cũ, theo roadmap 126: `migrate generate` sinh SQL, người duyệt rồi chạy). Với waap phải có kịch bản
+  riêng; unique đang tenant-scoped sẽ trở thành unique toàn DB, nên **phải kiểm trước** dữ liệu hiện có không trùng giữa các tenant.
+
+## 5. Không làm
+
+- Không giữ lại chiến lược `Schema` (schema riêng một tenant): không có use case, và DB riêng cô lập tốt hơn.
+- Không thiết kế tenancy kiểu "nhiều tenant một DB" trong repo tenancy. Nếu cần, đó là sản phẩm khác.
+- Không chuyển dữ liệu tenant giữa các DB (di chuyển tenant) ở v1.
+- Không đụng `scope.Scope` ở P1 (entity ảo và waap đang dựa vào nó, roadmap 121 và 127).
+
+## 6. Điểm mở (chưa chốt, kèm đề xuất)
+
+1. **Danh tính người dùng nằm ở đâu.** Hiện một người có thể thuộc nhiều tenant (MFA theo identity, `switch-tenant`, `metadata.users` dùng chung).
+   Với mỗi tenant một DB, user nằm **trong DB tenant**: phải biết tenant trước khi đăng nhập (header hoặc host), và **mất** việc một người đổi qua lại
+   giữa các tenant. *Đề xuất:* chấp nhận mất; ai cần đăng nhập một lần cho nhiều tenant thì làm bằng IdP bên ngoài (SSO) ở repo tenancy,
+   không bằng bảng chung. Cần chủ dự án xác nhận vì đây là mất tính năng thật.
+2. **waap có cần "khách" không.** Chủ dự án nói waap không cần tenant. Nhưng hiện read token của Analytics, ruleset ở edge, zone và billing
+   đều gắn tenant. Nếu waap phục vụ nhiều khách trong một deployment thì khách vẫn phải có chỗ: hoặc là entity `account` trong một DB
+   (không phải tenancy, không cô lập DB), hoặc mỗi khách một deployment. *Đề xuất:* hỏi lại; nếu "khách" cần cô lập DB thì waap dùng repo tenancy,
+   chứ không bỏ tenant. Chưa có câu trả lời nên P1 không động tới waap.
+3. **Khoá resolve có kiểu gì.** `Begin(ctx, tenantID uuid.UUID)` có ở 56 chỗ. Bỏ `tenantID` khỏi chữ ký là thay đổi rộng; giữ `uuid.UUID` ở chế độ không
+   tenant (hằng số) thì đổi ít. *Đề xuất:* P1 giữ chữ ký (tenant hằng số), P3 mới gỡ.
+4. **Dữ liệu và lịch sử hiện có.** Bảng của metap đang chung `public` (tenant `Schema`). Kịch bản chuyển cho mỗi tenant đang có (sao DB, bỏ `tenant_id`
+   khỏi index) thuộc repo tenancy hay là bước một lần trong metap? *Đề xuất:* một lệnh một lần trong repo tenancy, vì nó cần danh sách tenant.
+
+## 7. Kế hoạch và kiểm chứng
+
+| Bước | Nội dung | Điều kiện xong |
+|---|---|---|
+| P0 | Tài liệu này | chủ dự án duyệt, trả lời §6 (ít nhất điểm 1 và 2) |
+| P1 | `Connector` và `SinglePool`; `app.Run` dùng nó thay vì `Router` cứng; chế độ không tenant (tenant hằng số); reconciler **không** thêm index `tenant_id` và không tiền tố, `uniqueScope` bỏ | toàn bộ test hiện có xanh; entity mới sinh index không có `tenant_id`; một service chạy không có `tenancy.Router` |
+| P2 | Repo tenancy: lập danh sách chính xác cái chuyển (§3.2), chuyển registry, provisioning, `/platform/tenants*`, signup, platform admin; `Connector` đọc header; fan-out migrate | một sản phẩm thử chạy hai tenant hai DB qua header, cô lập kiểm bằng test; `metap` không import repo tenancy |
+| P3 | Gỡ `tenant_id` khỏi truy vấn, `Scope`, audit chain; migration bỏ cột và xây lại index cho DB đang chạy | waap (và sản phẩm khác đang dùng) chạy ổn không tenant; không còn index tiền tố `tenant_id` |
+| P4 | Dọn: `PLATFORM_TENANT_ID`, tier `tenant_configs`, `TENANT_SCOPED_TABLES`, tài liệu | không còn ký hiệu tenant trong lõi ngoài `Connector` |
+
+Kiểm riêng cho từng bước:
+
+- P1: test reconciler (`compile_test.go`) đổi: kỳ vọng `"tenant_id", "departmentId"` thành `"departmentId"`; test hồi quy cho index đã tồn tại trên DB cũ
+  (reconcile không bỏ và không tạo lại đột ngột, chỉ báo trong `migrate generate`).
+- P2: test cô lập hai DB (một tenant không đọc được dòng tenant kia kể cả khi sai header); header lạ hoặc thiếu là 400/404 rõ ràng, không rơi về pool mặc định.
+- P3: truy vấn kế hoạch (`PlanList`, aggregate) không còn tham số `tenant_id`; bộ `virtualtest.Run` vẫn xanh với `Scope` không còn tenant.
+
+## 8. Phương án đã loại
+
+- **Giữ tenancy trong lõi, chỉ thêm tuỳ chọn DB riêng:** đúng với `DedicatedDb` hiện có, nhưng giữ nguyên chi phí ở khắp nơi (index, unique, truy vấn) cho
+  sản phẩm không cần tenant, trái với ý "metap là base".
+- **Row-level security của Postgres thay cho `tenant_id` tường minh:** vẫn là một DB chung, vẫn cần tenant ở khoá, và chủ dự án đã nói rõ muốn DB riêng.
+- **Schema riêng cho mỗi tenant:** đã có, chưa từng chạy thật, không cô lập bằng DB riêng.
