@@ -6,7 +6,7 @@ Với dữ liệu ngoài metap, **guard role nhẹ ở router là đủ**, khôn
 
 **Trạng thái (2026-11-30): thiết kế (P0), chưa có mã.** Xây trên roadmap 121 (`scope.Scope`, `ScopeFor`) và roadmap 125 (bộ lọc lạ là 400).
 Chủ dự án đã chốt (§8): entity nạp từ code, quyền vẫn lưu DB như mọi entity, **không thêm trường metadata ở v1**; phân quyền mặc định là
-ma trận RBAC; entity ghi được theo **chế độ A** (§6). Còn bốn mục mở ở §8 cần xác nhận trước P1.
+ma trận RBAC; entity ghi được theo **chế độ A** (§6). §8 đã chốt hết, không còn mục nào chặn P1a.
 
 ## 1. Vấn đề (đo từ mã)
 
@@ -48,12 +48,12 @@ ma trận RBAC; entity ghi được theo **chế độ A** (§6). Còn bốn m�
    chỉ chọn hàng nào trong DB để hỏi. Một khối `Source` đánh dấu entity là ngoài để sau (§7).
 8. **`virtual.Entity` tự kiểm khai báo lúc dựng** (không cần sửa compiler): từ chối `Workflow`, `UniqueConstraints` và `Audit` trong
    `EntityDefinition` (cần transaction của Postgres), và field `Reference` có khoá ngoại (kho ngoài không có khoá ngoại; dùng `RefersTo`,
-   một cột thường). P1a xác nhận từng quy tắc này trên `waf.security_events`.
+   một cột thường). P1a xác nhận từng quy tắc này trên `waf.security_events`. Nó cũng điền `TableName` danh nghĩa khi để trống (§8).
 
 ## 3. Hình dạng API (đề xuất, đủ để viết mã P1)
 
 ```go
-package virtual // pkg/virtual (tên: chờ chủ dự án, §8)
+package virtual // pkg/virtual
 
 // Đăng ký: thay cho việc viết một RecordBackend.
 func Entity(def metadata.EntityDefinition, repo func(*web.State) (Repository, error), opts ...Option) app.ExternalEntity
@@ -227,7 +227,7 @@ khi và chỉ khi việc ghi xảy ra", đổi lại là phức tạp và có đ
 - **`a-api` dùng `Repository`.** `a-api` chỉ được import `pkg/kit/*` (ADR-0009), nên giữ planner riêng. Ở phía `m-management`, repository của nó là
   một client HTTP mỏng; phần `ReadTokens` (ký token đọc ngắn hạn) chuyển vào repository đó, còn việc tính scope do adapter làm.
 
-## 8. Đã chốt và còn mở
+## 8. Đã chốt
 
 **Đã chốt (chủ dự án, 2026-11-30):**
 
@@ -235,21 +235,24 @@ khi và chỉ khi việc ghi xảy ra", đổi lại là phức tạp và có đ
 - Entity nạp từ code, quyền ở DB như thường; **không thêm trường metadata ở v1** (§2.7).
 - Policy record/field cho entity ảo bị bỏ qua: tài liệu và cảnh báo lúc chạy (§4), không cảnh báo lúc boot.
 - Entity ghi được theo **chế độ A** (§6).
+- **Package là `pkg/virtual`.** Đặt trong `pkg/crud` sẽ tạo vòng import: `virtual.Entity` trả `app.ExternalEntity` mà `pkg/app` import `pkg/crud`.
+- **Consumer đầu tiên là `waf.security_events`** (P2): giữ nguyên các test hiện có (`TestSecurityEventsComeFromAnalytics`,
+  `TestSecurityEventsNeedTheReadPermission`, `TestTheReadTokenSaysWhichZonesTheCallerMaySee`) và đo số chỗ phải sửa khi thêm field.
+- **Thứ tự:** `AccessByResource` trước (P1a), `AccessByEntity` (có phần mã mới biến `PlanAccess` thành `Scope`) sau (P1b).
+- **`virtual.Entity` tự điền `TableName` danh nghĩa khi để trống:** `external.` cộng tên entity với `.` đổi thành `_`
+  (ví dụ `external.waf_security_events`). Kết quả không khớp mẫu `^[a-z][a-z0-9_]*\.[a-z][a-z0-9_]*$` thì lỗi lúc dựng, yêu cầu khai báo
+  tường minh. Đã kiểm: compiler chỉ kiểm hình dạng tên bảng, không kiểm trùng giữa các entity, và entity ngoài được đăng ký sau `requireSchema`
+  nên không bị kiểm bảng.
 
-**Còn mở, cần xác nhận trước P1:**
-
-1. **Tên và vị trí package:** `pkg/virtual` (đề xuất), hay đặt trong `pkg/crud`?
-2. **Consumer đầu tiên là `waf.security_events`** (đề xuất): giữ nguyên các test hiện có (`TestSecurityEventsComeFromAnalytics`,
-   `TestSecurityEventsNeedTheReadPermission`, `TestTheReadTokenSaysWhichZonesTheCallerMaySee`) và đo số chỗ phải sửa khi thêm field.
-3. **Thứ tự:** `AccessByResource` trước (P1a), `AccessByEntity` (có phần mã mới biến `PlanAccess` thành `Scope`) sau (P1b).
-4. **`virtual.Entity` có tự điền `TableName` danh nghĩa** (ví dụ `external.<tên>`) khi để trống không? Cần kiểm trước rằng registry không đòi tên bảng duy nhất.
+**Không còn mục mở chặn P1a.** Các điều "chưa kiểm" (§4: adapter lấy snapshot policy; §6: phát event vòng đời từ ngoài `CrudService`; §7: `Requires` với
+entity phân quyền theo resource) được xác nhận bên trong P1, không cần quyết định thêm.
 
 ## 9. Kế hoạch và kiểm chứng
 
 | Bước | Nội dung | Điều kiện xong |
 |---|---|---|
-| P0 | Tài liệu này | chủ dự án duyệt các mục còn mở ở §8 |
-| P1a | `pkg/virtual` (đọc): `Repository`, `Capabilities`, `Query`, adapter, `AccessByRoles`, `AccessByResource`, kiểm khai báo (§2.8), cảnh báo policy record/field lúc chạy nếu lấy được snapshot (§4), repository in-memory tham chiếu, bộ test chung `virtualtest.Run` | test chung xanh trên repository in-memory |
+| P0 | Tài liệu này | chủ dự án duyệt tài liệu này (§8 đã chốt hết) |
+| P1a | `pkg/virtual` (đọc): `Repository`, `Capabilities`, `Query`, adapter, `AccessByRoles`, `AccessByResource`, kiểm khai báo và điền `TableName` danh nghĩa (§2.8), cảnh báo policy record/field lúc chạy nếu lấy được snapshot (§4), repository in-memory tham chiếu, bộ test chung `virtualtest.Run` | test chung xanh trên repository in-memory |
 | P1b | `AccessByEntity`: `Gated` và biến `PlanAccess` thành `Scope` (đóng khi nhiều loại scope) | test `PlanAccess`→`Scope` cho mọi tổ hợp |
 | P1c | Entity ghi được: `Writer`, `Record.Version`, chế độ A (ghi kho, rồi audit và event vào outbox), repository in-memory ghi được | phần test ghi của bộ chung xanh |
 | P2 | Chuyển `waf.security_events` sang `Repository` | test hiện có vẫn xanh; thêm field chỉ còn sửa ở entity, repository và `a-api` |
@@ -266,7 +269,8 @@ Bộ test chung `virtualtest.Run(t, newRepo)` (chạy cho mọi `Repository`, in
 - `Capabilities` sai thì 400 `unsupported_query`, không phải 500 hay bỏ qua im lặng;
 - entity không có `Writer` thì mọi ghi là 405 `read_only`;
 - `ErrNotFound` thành 404, và lỗi `*crud.ServiceError` từ repository giữ nguyên mã;
-- quyền: entity ảo không có quyền trong DB thì 403; policy record trên entity ảo không làm đổi kết quả (ghi nhận hành vi "bị bỏ qua").
+- quyền: entity ảo không có quyền trong DB thì 403; policy record trên entity ảo không làm đổi kết quả (ghi nhận hành vi "bị bỏ qua");
+- `TableName` để trống được điền một tên hợp lệ; tên entity không dựng được tên hợp lệ thì lỗi lúc dựng, yêu cầu khai báo tường minh.
 
 Phần ghi (P1c) kiểm thêm:
 
