@@ -35,6 +35,8 @@ phụ thuộc vào chúng. Xây trên roadmap 121 (`scope.Scope`) và 127 (entit
    application; DB tenant đã tách riêng. Hệ quả ở §3.4.
 8. **waap không có tenant, dùng chung một DB** (chủ dự án, 2026-11-30). waap chạy ở chế độ không tenant; nó không dùng repo tenancy.
    "Khách" của waap, nếu có, là dữ liệu trong DB đó (entity `account` và quyền theo scope `zone`/`account`), không phải một DB riêng. Hệ quả ở §3.5.
+9. **Billing của waap làm lại được** (chủ dự án, 2026-11-30: "đập đi xây lại"). Chính waap là thứ làm lộ ra việc kiến trúc tenant của metap chưa phù hợp,
+   nên billing không phải ràng buộc cho thiết kế; nó khoá bằng `customerTenantId` và sẽ được xây lại trên `account`.
 
 ## 3. Thiết kế
 
@@ -87,7 +89,7 @@ waap là sản phẩm đầu tiên chạy ở chế độ không tenant. Các ch
 
 - Token đọc của Analytics (`zoneAccess`, claim `zones`) và `a-api` bắt buộc tenant (`scope.ForTenant`): tenant thành hằng số, quyền theo zone giữ nguyên.
 - Ruleset ở edge và khoá Redis đang gắn tenant: khoá không còn thành phần tenant.
-- Billing và gói theo tenant: chuyển sang theo `account` (cần xác nhận entity `account` hiện có đủ làm đơn vị tính gói).
+- Billing và gói theo tenant (`customerTenantId` trong `Subscriptions` và yêu cầu đổi gói): **xây lại** trên `account` (đã chốt, §2 mục 9), không cần giữ tương thích.
 - Dữ liệu đang có trong DB dev của waap nằm dưới nhiều tenant: phải quyết định gộp về một tenant hằng số thế nào (và `unique` trước đây theo tenant,
   như `waf.zones.hostname`, đã `global` nên không đụng).
 - `waf-bootstrap` (`BOOTSTRAP_TENANT_IDS`) đổi thành bootstrap cho một DB.
@@ -131,7 +133,7 @@ waap là sản phẩm đầu tiên chạy ở chế độ không tenant. Các ch
 | Bước | Nội dung | Điều kiện xong |
 |---|---|---|
 | P0 | Tài liệu này | chủ dự án duyệt; §6 điểm 1 và 2 đã chốt, còn điểm 3 và 4 chờ đề xuất được xác nhận |
-| P1 | `Connector` và `SinglePool`; `app.Run` dùng nó thay vì `Router` cứng; chế độ không tenant (tenant hằng số); reconciler **không** thêm index `tenant_id` và không tiền tố, `uniqueScope` bỏ | toàn bộ test hiện có xanh; entity mới sinh index không có `tenant_id`; một service chạy không có `tenancy.Router` |
+| P1 (chia P1-A index, P1-B `Connector`, xem §8) | `Connector` và `SinglePool`; `app.Run` dùng nó thay vì `Router` cứng; chế độ không tenant (tenant hằng số); reconciler **không** thêm index `tenant_id` và không tiền tố, `uniqueScope` bỏ | toàn bộ test hiện có xanh; entity mới sinh index không có `tenant_id`; một service chạy không có `tenancy.Router` |
 | P2 | Repo tenancy: lập danh sách chính xác cái chuyển (§3.2), chuyển registry, provisioning, `/platform/tenants*`, signup, platform admin; `Connector` đọc header; fan-out migrate | một sản phẩm thử chạy hai tenant hai DB qua header, cô lập kiểm bằng test; `metap` không import repo tenancy |
 | P3 | Gỡ `tenant_id` khỏi truy vấn, `Scope`, audit chain; migration bỏ cột và xây lại index cho DB đang chạy | waap (và sản phẩm khác đang dùng) chạy ổn không tenant; không còn index tiền tố `tenant_id` |
 | P4 | Dọn: `PLATFORM_TENANT_ID`, tier `tenant_configs`, `TENANT_SCOPED_TABLES`, tài liệu | không còn ký hiệu tenant trong lõi ngoài `Connector` |
@@ -143,7 +145,29 @@ Kiểm riêng cho từng bước:
 - P2: test cô lập hai DB (một tenant không đọc được dòng tenant kia kể cả khi sai header); header lạ hoặc thiếu là 400/404 rõ ràng, không rơi về pool mặc định.
 - P3: truy vấn kế hoạch (`PlanList`, aggregate) không còn tham số `tenant_id`; bộ `virtualtest.Run` vẫn xanh với `Scope` không còn tenant.
 
-## 8. Phương án đã loại
+## 8. Phạm vi đo được (2026-11-30)
+
+Grep thô, đủ để ước lượng, chưa phải danh sách từng hàm.
+
+**metap:** khoảng 250 file Go không phải test nhắc tới tenant (`internal/admin` 70, `internal/httpapi` 24, `pkg/permission` 16, `pkg/crud` 16,
+`pkg/auth/identity` 12, `pkg/reconciler` 11, `internal/signin` 10) và 159 file test; `.TenantID` 120 chỗ, `ScopedTenant(...)` 52, `scope.ForTenant`/`.Tenant()` 18;
+khoảng 120 chỗ mở transaction theo tenant (`Router`/`Begin`/`PoolFor`/`TxBeginner`, nhiều nhất `httpapi` 36, `crud` 18, `policypg` 10, `app` 8, `authctx` 8);
+40/62 migration có `tenant_id`, khoảng 38 bảng.
+
+| Bước | Phạm vi | Mức |
+|---|---|---|
+| P1-A index | `pkg/reconciler` (11 file), `pkg/metadata` (`uniqueScope`, 5 file), 2 entity waap, test; một migration xây lại index cho waap | nhỏ |
+| P1-B `Connector` | `pkg/app`, `pkg/web`, `internal/authctx` (tenant lấy từ claim), `policypg`; giữ chữ ký nên ~120 chỗ gọi chủ yếu không đổi | vừa |
+| P2 gỡ danh tính dùng chung | gộp `identities` và membership `users` (migration 0040) trong mỗi DB; `pkg/auth/identity` (`mfa.go` 19 chỗ), `internal/signin`, `internal/admin/users`/`account`/`mfa`/`sessions`; bỏ `switch-tenant`, `/me/tenants` | **lớn nhất**: migration dữ liệu và nhiều luồng bảo mật |
+| P2 sang repo tenancy | `pkg/tenancy` (9 file), `internal/admin/tenants`/`support`/`owner`, signup, platform admin, hostname, fan-out migrate; bảng `control.tenants`, `tenant_hostnames`, `support_*`, `owner_recoveries`, `deletion_cancel_tokens`, `tenant_credentials` | lớn, chủ yếu di chuyển |
+| P3 gỡ tenant khỏi lõi | 120 chỗ `.TenantID`, 52 `ScopedTenant`, `Scope`, audit chain, ~38 bảng bỏ cột, kế hoạch truy vấn | lớn, cơ học |
+
+**waap:** khoảng 60 file Go (`zones` 27, `billing` 5, `alerting` 4, control-plane ~9, `a-api` 6, `analytics` 2, bootstrap 2), 23 file test, frontend `m-web`
+(~8 file) và cấu hình `m-deploy`. waap đã có entity `waf.accounts` và scope `account`.
+
+**Chưa kiểm:** `metap-lowcode` (module `go/` phụ thuộc `metap`; không thấy import `pkg/tenancy` nhưng chưa dám kết luận); các chỗ đọc `tenant_id` bằng SQL thô trong `pgstore.go`.
+
+## 9. Phương án đã loại
 
 - **Giữ tenancy trong lõi, chỉ thêm tuỳ chọn DB riêng:** đúng với `DedicatedDb` hiện có, nhưng giữ nguyên chi phí ở khắp nơi (index, unique, truy vấn) cho
   sản phẩm không cần tenant, trái với ý "metap là base".
