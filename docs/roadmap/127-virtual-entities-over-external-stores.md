@@ -259,6 +259,20 @@ entity phân quyền theo resource) được xác nhận bên trong P1, không c
 | P3 | Repository Mongo | khi có use case thật |
 | P4 | AST trung lập và JQL | khi một kho thứ hai cần |
 
+**Trạng thái (2026-11-30): P1a, P1b, P1c, P2 đã làm** (nhánh `claude/metap-docs-features-g1zjqn` của `metap` và `waap`, chưa merge). Khác với bản thiết kế:
+
+- `AccessByResource` chỉ đọc. Một repository có `Writer` mà đi kèm access chỉ-đọc bị `Declare` từ chối.
+- Thêm `AccessAny(...)`: dùng option đầu tiên cho người gọi vào. `waf.security_events` dùng `AccessAny(AccessByEntity(), AccessByResource(EventsResource, "read"))`,
+  đúng hành vi cũ (grant entity thì mọi zone, không thì các zone được cấp resource).
+- `AggQuery` mang cả `Spec` (dạng wire) lẫn `Input` đã parse, để kho chuyển tiếp yêu cầu nguyên dạng.
+- `Record.Data` là `map[string]any` (adapter marshal), `Writer.Update` nhận `patch map[string]any`.
+- Ghi: `Journal` (`PgJournal` dùng `crud.TxBeginner`) ghi audit entry và `<entity>.record.*` bằng `events.EmitRecord` trong một transaction riêng.
+  Câu hỏi "phát event vòng đời từ ngoài `CrudService`" đã trả lời: `EmitRecord` là hàm công khai của `pkg/messaging/events`. Journal hỏng thì log lỗi, kho không hoàn tác.
+- Chưa làm: cảnh báo lúc chạy khi tenant có policy record/field cho entity ảo (snapshot lấy được qua `LoadSnapshot` nhưng chưa nối), `Requires: "read"` với entity phân quyền theo resource.
+- P2: `analytics.Backend` viết tay bị xoá; `analytics.NewBackend` dựng `virtual.Backend` trên `analytics.Repository`. Token đọc nay ký từ `Scope`
+  (`ReadTokens.ForScope`, không còn user id trong token; `a-api` không dùng claim này). `ReadTokens.Grants` và `ForCaller` bỏ.
+  Test cũ giữ nguyên ý, chỉ đổi cách dựng backend; hai ca "unwired"/"no tokens" không còn tồn tại.
+
 Bộ test chung `virtualtest.Run(t, newRepo)` (chạy cho mọi `Repository`, in-memory trước, Mongo hay ClickHouse cắm vào sau) phải kiểm:
 
 - **tenant không rò:** hai tenant, cùng id lọc, mỗi tenant chỉ thấy dữ liệu của mình ở `Find`, `FindOne`, `Aggregate`;
