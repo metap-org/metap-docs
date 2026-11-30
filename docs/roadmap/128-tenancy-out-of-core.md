@@ -5,7 +5,7 @@ tenancy, **không share DB nữa, mỗi tenant luôn một DB riêng**. Một s�
 chỉ cần đọc tenant id từ header (hay thứ tương tự) để resolve connection tới DB. Phần quản lý tenant và hạ tầng (infra context) nằm ở repo kia.
 Thêm: **không ép `tenant_id` vào đầu mọi index của entity nữa.**
 
-**Trạng thái (2026-11-30): thiết kế (P0), chưa có mã.** Ba điểm ở §6 chưa được chủ dự án trả lời; mỗi điểm có đề xuất kèm lý do, và P1 không
+**Trạng thái (2026-11-30): thiết kế (P0), chưa có mã.** Điểm 1 ở §6 đã chốt; còn lại chưa được chủ dự án trả lời, mỗi điểm có đề xuất kèm lý do, và P1 không
 phụ thuộc vào chúng. Xây trên roadmap 121 (`scope.Scope`) và 127 (entity ảo, `Scope` luôn có tenant).
 
 ## 1. Vấn đề (đo từ mã, 2026-11-30)
@@ -31,6 +31,8 @@ phụ thuộc vào chúng. Xây trên roadmap 121 (`scope.Scope`) và 127 (entit
 4. Quản lý tenant và infra context (tạo, tạm ngưng, xoá, provision DB, DSN, migrate hàng loạt) ở **repo tenancy**.
 5. **Index và unique của entity không còn tiền tố `tenant_id`.**
 6. Sản phẩm không cần tenant (ví dụ waap, theo lời chủ dự án) chạy **không có khái niệm tenant**.
+7. **Người dùng không chuyển tenant được** (chủ dự án, 2026-11-30). Một tài khoản thuộc đúng một DB. Tài khoản ở org nào là việc của từng
+   application; DB tenant đã tách riêng. Hệ quả ở §3.4.
 
 ## 3. Thiết kế
 
@@ -64,6 +66,19 @@ type Connector interface {
 Hai dòng cuối bảng là **chưa kiểm** theo từng hàm: signup, owner recovery và support access hiện nằm trong `internal/admin`/`internal/signin`
 và gọi `tenancy` ở nhiều chỗ. P2 phải liệt kê chính xác trước khi chuyển (§7).
 
+### 3.4 Hệ quả của "không chuyển tenant" (đã chốt)
+
+Các thứ sau chỉ có nghĩa khi một người thuộc nhiều tenant, nên **bỏ khỏi lõi** (không chuyển sang repo tenancy):
+
+- `switch-tenant`, `GET /me/tenants`, và chọn tenant lúc đăng nhập khi một địa chỉ email có nhiều tenant.
+- Cơ chế "danh tính dùng chung" (một identity, nhiều member): MFA theo identity, `ResetMfa`/`ResetPassword` có guard danh tính dùng chung,
+  email unique toàn cục (`users_email_unique`) thành unique **trong DB**.
+- Signup mà "địa chỉ đã có tài khoản thì chỉ thêm tenant thứ hai": signup tạo tenant mới là việc của repo tenancy, và tài khoản đầu tiên nằm trong DB mới.
+- Việc đăng nhập một lần cho nhiều tenant: ngoài phạm vi lõi (xem §6.1).
+
+*Chưa kiểm:* danh sách đầy đủ các chỗ trong `internal/signin`, `internal/admin/users`, `internal/admin/mfa` dựa vào danh tính dùng chung; P2 phải liệt kê
+và gỡ chúng trước khi chuyển. Phần này là thay đổi hành vi thật cho mọi sản phẩm đang dùng nhiều tenant, nên cần một mục trong ghi chú phát hành.
+
 ### 3.3 Chế độ không tenant
 
 - `RequestContext.TenantID` vẫn tồn tại nhưng là **hằng số** (`uuid.Nil`) khi không có `Connector` tenant. Nhờ vậy `Scope`, audit, entity ảo
@@ -89,10 +104,8 @@ và gọi `tenancy` ở nhiều chỗ. P2 phải liệt kê chính xác trước
 
 ## 6. Điểm mở (chưa chốt, kèm đề xuất)
 
-1. **Danh tính người dùng nằm ở đâu.** Hiện một người có thể thuộc nhiều tenant (MFA theo identity, `switch-tenant`, `metadata.users` dùng chung).
-   Với mỗi tenant một DB, user nằm **trong DB tenant**: phải biết tenant trước khi đăng nhập (header hoặc host), và **mất** việc một người đổi qua lại
-   giữa các tenant. *Đề xuất:* chấp nhận mất; ai cần đăng nhập một lần cho nhiều tenant thì làm bằng IdP bên ngoài (SSO) ở repo tenancy,
-   không bằng bảng chung. Cần chủ dự án xác nhận vì đây là mất tính năng thật.
+1. **Danh tính người dùng nằm ở đâu.** *Đã chốt (§2, mục 7):* user nằm trong DB tenant, không chuyển tenant. Phải biết tenant trước khi đăng nhập
+   (header hoặc host). Ai cần một lần đăng nhập cho nhiều tenant thì dùng IdP bên ngoài, việc của từng application, không phải của lõi.
 2. **waap có cần "khách" không.** Chủ dự án nói waap không cần tenant. Nhưng hiện read token của Analytics, ruleset ở edge, zone và billing
    đều gắn tenant. Nếu waap phục vụ nhiều khách trong một deployment thì khách vẫn phải có chỗ: hoặc là entity `account` trong một DB
    (không phải tenancy, không cô lập DB), hoặc mỗi khách một deployment. *Đề xuất:* hỏi lại; nếu "khách" cần cô lập DB thì waap dùng repo tenancy,
@@ -106,7 +119,7 @@ và gọi `tenancy` ở nhiều chỗ. P2 phải liệt kê chính xác trước
 
 | Bước | Nội dung | Điều kiện xong |
 |---|---|---|
-| P0 | Tài liệu này | chủ dự án duyệt, trả lời §6 (ít nhất điểm 1 và 2) |
+| P0 | Tài liệu này | chủ dự án duyệt, trả lời §6 (điểm 1 đã chốt; còn điểm 2) |
 | P1 | `Connector` và `SinglePool`; `app.Run` dùng nó thay vì `Router` cứng; chế độ không tenant (tenant hằng số); reconciler **không** thêm index `tenant_id` và không tiền tố, `uniqueScope` bỏ | toàn bộ test hiện có xanh; entity mới sinh index không có `tenant_id`; một service chạy không có `tenancy.Router` |
 | P2 | Repo tenancy: lập danh sách chính xác cái chuyển (§3.2), chuyển registry, provisioning, `/platform/tenants*`, signup, platform admin; `Connector` đọc header; fan-out migrate | một sản phẩm thử chạy hai tenant hai DB qua header, cô lập kiểm bằng test; `metap` không import repo tenancy |
 | P3 | Gỡ `tenant_id` khỏi truy vấn, `Scope`, audit chain; migration bỏ cột và xây lại index cho DB đang chạy | waap (và sản phẩm khác đang dùng) chạy ổn không tenant; không còn index tiền tố `tenant_id` |
