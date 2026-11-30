@@ -5,7 +5,7 @@ tenancy, **không share DB nữa, mỗi tenant luôn một DB riêng**. Một s�
 chỉ cần đọc tenant id từ header (hay thứ tương tự) để resolve connection tới DB. Phần quản lý tenant và hạ tầng (infra context) nằm ở repo kia.
 Thêm: **không ép `tenant_id` vào đầu mọi index của entity nữa.**
 
-**Trạng thái (2026-11-30): thiết kế (P0), chưa có mã.** Điểm 1 và 2 ở §6 đã chốt; còn lại chưa được chủ dự án trả lời, mỗi điểm có đề xuất kèm lý do, và P1 không
+**Trạng thái (2026-11-30): P1 và gộp danh tính (P2 phần metap) đã xong; đang làm waap một DB, bỏ `tenant_id` (P3) và chuyển signup/support/recovery sang tenant-manager (P2 phần tenancy).** Điểm 1 và 2 ở §6 đã chốt; còn lại chưa được chủ dự án trả lời, mỗi điểm có đề xuất kèm lý do, và P1 không
 phụ thuộc vào chúng. Xây trên roadmap 121 (`scope.Scope`) và 127 (entity ảo, `Scope` luôn có tenant).
 
 ## 1. Vấn đề (đo từ mã, 2026-11-30)
@@ -148,14 +148,23 @@ Kiểm riêng cho từng bước:
 **Trạng thái thực hiện (2026-11-30):**
 
 - **P1-A xong** (metap#113, waap#101): index và unique không còn `tenant_id`, `uniqueScope` bị bỏ. waap có migration `0004`, chưa chạy `migrate up` trên DB nào.
-- **P1-B** (metap#114, chờ merge): `tenancy.NewSingleDatabaseRouter`, bật bằng `app.Options.SingleDatabase` hoặc `TENANCY_MODE=single`.
+- **P1-B** (metap#114, đã merge): `tenancy.NewSingleDatabaseRouter`, bật bằng `app.Options.SingleDatabase` hoặc `TENANCY_MODE=single`.
   Khác thiết kế §3.1: không thêm interface `Connector`, vì `Router` với registry của nó đã là điểm nối đó.
 - **Repo tenancy là `metap-org/tenant-manager`** (một service metap, một DB riêng). Bước đầu (tenant-manager#1): entity `tm.tenants`,
   `registry` (cắm vào `tenancy.NewRouter`; tenant lạ bị từ chối), `dsn` (DSN của DB tenant suy từ một template và id tenant, không lưu
   secret theo tenant), `provision` (tạo, migrate, xoá DB tenant), action `provision`.
   Khác thiết kế: tên DB suy ra từ id (`tenant_<32 hex>`), không có cột `dsnSecretRef`, nên không bản ghi nào trỏ tenant sang DB của tenant khác.
-- **Chưa làm:** gộp danh tính (3 PR), signup, support access, owner recovery, platform admin, tách tenant từ header hoặc host lúc đăng nhập,
-  và cho waap chạy `SingleDatabase` (cần quyết định gộp dữ liệu dev về một tenant hằng số).
+- **Gộp danh tính xong** (metap#115, #116, platform-ui#30; cả ba đã merge). Mỗi tài khoản (`metadata.users`) tự giữ mật khẩu, bộ đếm khoá,
+  mốc thu hồi phiên, MFA và phiên; `metadata.identities` và `users.identity_id` bị xoá. Quyết định kéo theo:
+  - Cùng một email ở hai tenant là **hai tài khoản độc lập** (mật khẩu, MFA, phiên riêng). Migration `0062` chép thông tin đăng nhập từ identity sang từng membership
+    có sẵn (khoá phiên đang mở vẫn dùng được; link đặt lại mật khẩu chưa dùng và thử thách MFA đang chờ bị xoá, người dùng xin lại); `0063` xoá bảng và đổi cột `identity_id` thành `user_id`. Cả hai có `.down.sql`.
+  - Bỏ `POST /auth/switch-tenant`, `GET /me/tenants`, câu trả lời `selectTenant` của `/auth/login`, trường `sharedIdentity` và các guard "người ở nhiều tenant" khi đặt lại mật khẩu hoặc MFA.
+  - `identity.Authenticate` nhận tenant: có tenant thì chỉ thử tài khoản của tenant đó; không có thì thử các tài khoản của địa chỉ đó (dùng gần nhất trước), tài khoản nào khớp mật khẩu thì vào.
+    Tên Go `Identity`/`IdentityID` giữ nguyên và nghĩa là tài khoản; đổi tên chỉ để cho đẹp nên bỏ qua.
+  - Chưa chạy trên DB thật nào; backup trước khi `migrate up`. Bản down của `0063` chỉ dựng lại identities từ tài khoản mới nhất của mỗi địa chỉ.
+  - `platform-ui` bỏ bộ chọn tenant và bước chọn tenant lúc đăng nhập; thanh trên không còn hiện tên tenant (cần thêm tên tenant vào `/auth/me` nếu muốn).
+- **Đang làm (2026-11-30):** waap chạy `SingleDatabase` (đập và dựng lại DB dev, billing xây lại trên `account`); P3 bỏ `tenant_id` khỏi lõi; signup, support access,
+  owner recovery, platform admin và tách tenant theo host/header chuyển sang tenant-manager (một agent làm song song, PR riêng).
 
 ## 8. Phạm vi đo được (2026-11-30)
 
