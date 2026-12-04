@@ -5,7 +5,7 @@ tenancy, **không share DB nữa, mỗi tenant luôn một DB riêng**. Một s�
 chỉ cần đọc tenant id từ header (hay thứ tương tự) để resolve connection tới DB. Phần quản lý tenant và hạ tầng (infra context) nằm ở repo kia.
 Thêm: **không ép `tenant_id` vào đầu mọi index của entity nữa.**
 
-**Trạng thái (2026-11-30): P1, gộp danh tính, waap một DB, tenant-manager, P3 (bỏ `tenant_id` khỏi DB) và phần `Scope` của P4 đã xong; còn lại của P4 (tenant như khóa định tuyến trong token/`RequestContext`/`Router`, `PLATFORM_TENANT_ID`, `/platform/config*`, `low_code_*`, `control.*`) chưa làm.**
+**Trạng thái (2026-12-04): P1, gộp danh tính, waap một DB, tenant-manager, P3 (bỏ `tenant_id` khỏi DB), `Scope` không còn tenant, bỏ schema `metadata`/`control` (bảng `meta_*`), schema-per-tenant từ baseline, và dọn bảng của tầng khác (migration 0066 low-code/fleet queue, 0067 `meta_signups`) đã xong; còn lại của P4: registry `meta_tenants`/`meta_tenant_hostnames` + luồng xoá workspace (chờ chọn hướng A: cổng `WorkspaceLifecycle`, hay B: registry chỉ ở DB tenant-manager), tier `meta_platform_configs`/`meta_tenant_configs`, `PlatformTenantID` trong `access.PlatformAdmin`, `meta_reconciler_entity_status.tenant_id`.**
 phụ thuộc vào chúng. Xây trên roadmap 121 (`scope.Scope`) và 127 (entity ảo, `Scope` luôn có tenant).
 
 ## 1. Vấn đề (đo từ mã, 2026-11-30)
@@ -208,3 +208,4 @@ khoảng 120 chỗ mở transaction theo tenant (`Router`/`Begin`/`PoolFor`/`TxB
   sản phẩm không cần tenant, trái với ý "metap là base".
 - **Row-level security của Postgres thay cho `tenant_id` tường minh:** vẫn là một DB chung, vẫn cần tenant ở khoá, và chủ dự án đã nói rõ muốn DB riêng.
 - **Schema riêng cho mỗi tenant:** đã có, chưa từng chạy thật, không cô lập bằng DB riêng.
+- **Dọn bảng của tầng khác (2026-12-03/04, metap#128, #129, tenant-manager#7):** 0066 bỏ `meta_low_code_*`, `meta_lowcode_impersonation_sessions`, `meta_reconciler_entity_deployments` (thuộc `../metap-lowcode`, không dùng; có `.down.sql`, baseline sinh lại). 0067 bỏ `meta_signups`: signup chờ xác nhận nằm trong `tm.tm_signups` của tenant-manager (migration 0002 viết tay; signup đang chờ lúc áp 0067 mất, hạn 24 giờ). Các hàm `identity.CreateSignup/ConsumeSignup/RestoreSignup/PurgeSignups` đã xoá. Đã kiểm: test integration metap (trừ RabbitMQ/Redis/Vault, cần dịch vụ ngoài) và waap xanh trên master; chạy waap bằng compose chưa làm được (môi trường không có Docker daemon).
