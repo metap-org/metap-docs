@@ -113,7 +113,7 @@ var bulkClose = action.Entity("waf.change_requests", "bulkClose",
 				return err
 			}
 			for _, r := range pending.Data {
-				if _, err := a.Records.Transition(ctx, "waf.change_requests", r.ID, "reject", r.Version, nil, a.RC, nil); err != nil {
+				if _, err := a.Records.Transition(ctx, "waf.change_requests", r.ID, action.Move{Action: "reject", ExpectedVersion: r.Version}, nil, a.RC, nil); err != nil {
 					return err
 				}
 				closed++
@@ -201,7 +201,7 @@ Cấm: guard rải trong handler; một backend gom mọi thứ.
 - Khai báo `EntityDefinition.Workflow` (`StateField`, `InitialState`, `TerminalStates`,
   `Transitions` bằng `metadata.Transition(action, from, to, label)`); guard/validator là
   `permission.PolicyCondition`, có thể đọc `$ctx.roles`, `$workflow.actors.<action>`.
-- Đổi trạng thái **chỉ** bằng `backend.Transition(ctx, entity, id, action, version, data, rc, reason)`
+- Đổi trạng thái **chỉ** bằng `backend.Transition(ctx, entity, id, action.Move{Action, ExpectedVersion}, data, rc, reason)`
   hoặc action chuyển trạng thái. Metap kiểm guard và quyền, ghi audit, phát
   `<entity>.workflow.transitioned` cùng transaction.
 
