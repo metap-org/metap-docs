@@ -220,6 +220,5 @@ Quyết định của chủ dự án khi dọn dẹp sau P4:
 - **`metap-lowcode`: lưu trữ, chưa port.** Không đụng code. Port lại (nếu có) nên chỉ lấy phần định nghĩa entity qua API (draft/publish, import/export, audit,
   impact, migrator) viết trên `pkg/web`/`pkg/action`/`pkg/metadata` hiện tại; tenants, impersonation và rollout wave thuộc tenant-manager.
 - **`metap-demo-crm`: bỏ.** Không phát triển, không dùng làm ví dụ.
-- **`metap-demo-jira`: để sau.** Chưa quyết port sang Go; phiên làm việc này không có quyền truy cập repo đó (`add_repo` báo no access), nên chưa khảo sát được
-  khối lượng. Cần cấp quyền repo hoặc mở phiên có sẵn repo trước khi ước lượng.
+- **`metap-demo-jira`: bỏ (2026-12-08).** Cùng lý do với crm: không phát triển, không port sang Go, không dùng làm ví dụ. waap là app downstream duy nhất.
 
