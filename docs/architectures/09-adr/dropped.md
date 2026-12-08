@@ -1,6 +1,6 @@
 # Quyết định đã bỏ
 
-Mỗi dòng: cái gì bị bỏ, vì sao. Không giữ thiết kế cũ; cần xem lại thì tra lịch sử git của repo này.
+Mỗi dòng: cái gì bị bỏ, vì sao. Không giữ thiết kế cũ; cần xem lại thì tra lịch sử git của repo này (commit `9051599` còn đủ roadmap, features, audits, history).
 
 | Bỏ | Lý do |
 |---|---|
