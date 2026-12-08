@@ -145,3 +145,9 @@ Bố cục thực tế được ghi ở mục "Package layout" của `CLAUDE.md`
 | `runtime` → `httpmw` | đúng như đề xuất | |
 
 Chưa làm: lowcode cần một đợt theo riêng (chi → router, đường dẫn mới, `go mod tidy`, toolchain 1.26.11).
+
+## Cập nhật (2026-12-08)
+
+- `httpmw` thành `pkg/web/middleware` (metap#145): metrics Prometheus và rate limit cần thư viện ngoài nên không vào được `pkg/kit` (chỉ stdlib), và chỉ `pkg/web` còn dùng nó.
+  Rate limiter xoá caller im lặng quá `max(1 phút, burst x thời gian nạp lại)` và theo dõi tối đa 100.000 caller (trước đó bảng không bao giờ được dọn).
+- `apigateway` đã bị xoá cùng binary `cmd/api-gateway` (xem roadmap 116): dòng "apigateway giữ" ở phần quyết định là lịch sử.

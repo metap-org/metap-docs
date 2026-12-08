@@ -58,7 +58,7 @@ header đó — dấu hiệu của một request browser dùng `fetch(..., {cred
 đầy đủ (2 tuyến song song) ở [06. Runtime View](../06-runtime/00-index.md)'s mục "Tạo user, đăng nhập, và kiểm
 tra quyền".
 
-**Gateway không tham gia cơ chế này (từ 2026-11-21: `pkg/apigateway`, thay `graphql-gateway`)** — nó là reverse proxy,
+**Gateway không tham gia cơ chế này (từ 2026-11-21: `pkg/apigateway`, thay `graphql-gateway`; đã xoá 2026-12-08 vì không sản phẩm nào dùng)** — nó là reverse proxy,
 không xác thực ai, chỉ chuyển tiếp `Authorization`/`Cookie`/`X-CSRF-Token`; service phía sau tự verify token qua JWKS và tự
 kiểm CSRF. Vì vậy cookie phiên chạy nguyên vẹn qua gateway (SPA gọi cùng origin qua nginx). Route `GET /auth/token` vẫn còn
 cho client cần Bearer ngắn hạn, nhưng FE không còn cần nó để gọi gateway.

@@ -260,3 +260,10 @@ chặng distributor → analytics-api, và pillar DDoS / IP access list qua cùn
 ## Cập nhật sau khi waap gộp management thành một process (2026-11-23)
 
 waap #67 bỏ `api-gateway`: management plane là một process (`m-management/cmd/management-service`), portal đi qua nginx. `pkg/apigateway` vẫn còn trong metap cho sản phẩm nhiều service, nhưng waap không dùng nó, nên `?expand=` (chỉ gateway làm) không có trong waap (portal không dùng). Các phần của 116 vẫn đúng với bản mới, đã kiểm lại bằng chạy thật: management-service một process, distributor đọc zones qua REST (`ZONES_URL` mặc định `:3000`), `configVersion` theo nội dung (rule thêm khi edge đang chạy tới được edge sau tối đa một lần resync cộng một chu kỳ làm mới của edge, cỡ 18 giây với cấu hình thử), `tenantId` có trong rule-set. Cấu hình `TRUSTED_PROXIES` giờ là `trusted_proxies` trong YAML. Test integration của metap và waap qua hết (trừ test cần Redis/Vault thật).
+
+## Cập nhật: `pkg/apigateway` đã bị xoá (2026-12-08)
+
+Không sản phẩm nào chạy gateway (waap là một service, tenant-manager cũng vậy) và không gì import `pkg/apigateway` ngoài binary `cmd/api-gateway`, nên metap#145 xoá cả hai
+(khoảng 1,1k dòng). Còn lại của nó: `EntityField.RefersTo` (đánh dấu liên kết sang service khác) và khoá truy vấn dành riêng `expand`, vẫn có trong OpenAPI nhưng
+**không service nào xử lý `expand`**. Nếu sau này có sản phẩm nhiều service thì dựng lại gateway từ lịch sử git (thư mục `pkg/apigateway` ở commit trước #145); bỏ
+`RefersTo`/`expand` nếu vẫn không ai dùng. Mọi mô tả gateway ở trên là lịch sử.
