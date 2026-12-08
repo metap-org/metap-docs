@@ -92,7 +92,7 @@ bootstrap.Submit(func() bootstrap.Bootstrap {
 ### Bước 3. Thao tác ngoài CRUD: viết action có kiểu
 
 ```go
-Actions: func(state *web.State, reg *crud.ActionRegistry) error {
+Actions: func(state *web.State, reg *action.Registry) error {
 	return bulkClose.Register(reg, state.ActionDeps())
 },
 
@@ -102,7 +102,7 @@ type bulkCloseOut struct{ Closed int `json:"closed"` }
 var bulkClose = action.Entity("waf.change_requests", "bulkClose",
 	func(ctx context.Context, a *action.Ctx, in bulkCloseIn) (bulkCloseOut, error) {
 		if in.Reason == "" {
-			return bulkCloseOut{}, crud.NewServiceErrorFields(http.StatusUnprocessableEntity, errcode.ValidationFailed,
+			return bulkCloseOut{}, action.NewErrorFields(http.StatusUnprocessableEntity, errcode.ValidationFailed,
 				map[string][]string{"reason": {"is required"}})
 		}
 		closed := 0
@@ -153,7 +153,7 @@ Với route dành cho người dùng thì dùng action (bước 3), không dùng
 - Validation nằm ở **khai báo field**, không ở handler.
 - Authz nằm ở **grant** (`bootstrap.Submit`) và **guard workflow**, không ở `if role == ...`.
 - Đổi trạng thái chỉ qua **`Transition`**.
-- Lỗi chỉ qua **`crud.NewServiceError*`**.
+- Lỗi chỉ qua **`action.NewError*`**.
 
 ## 1. Thêm entity
 
@@ -173,22 +173,22 @@ Cấm: bảng/migration tay cho entity; gõ lại chuỗi `"waf.plans"`.
 2. Viết action bằng `pkg/action`: `action.Entity` (thao tác trên cả entity) hoặc `action.Record` (trên một bản ghi: nó được đọc trước,
    với quyền của người gọi, và giải mã vào kiểu bạn chọn; `a.Current` giữ bản ghi và version của nó).
 3. Đăng ký: `x.Register(reg, state.ActionDeps())` trong `RegisterActions(cfg)` (trả về
-   `func(*web.State, *crud.ActionRegistry) error`). Action cũ viết bằng `crud.ActionHandler` vẫn chạy song song.
+   `func(*web.State, *action.Registry) error`). Action cũ viết bằng `action.CallHandler` vẫn chạy song song.
 4. Handler mỏng: quy tắc nghiệp vụ là **hàm thuần** (test như hàm thường); handler chỉ quyết định đọc gì, ghi gì, audit gì.
    Việc gọi mạng (DNS, webhook, scanner) làm **ngoài** `a.Step`: một step giữ đúng một connection tới khi kết thúc.
 5. Phục vụ ở `POST /api/{entity}[/{id}]/actions/{action}`.
 
 Mẫu: `waap/m-management/zones/actions.go` (nhiều action ngắn), `zones/netcheck/checks.go` (`VerifyDomain`: tra DNS ngoài
 transaction, rồi ghi domain, lan sang các zone và audit trong một step), `zones/actions.go` (`ApplyPreset`: cả preset hoặc không gì).
-Lỗi nghiệp vụ là `*crud.ServiceError` (`crud.NewServiceErrorMsg`/`...Fields`), mã ở `kit/errcode`
+Lỗi nghiệp vụ là `*action.Error` (`action.NewError`/`InvalidFields`), mã ở `kit/errcode`
 hoặc `model`. Cấm: route REST riêng cho một action; tự viết JSON lỗi.
 
 Dữ liệu ngoài metap (ClickHouse, Elasticsearch): adapter đọc qua `scope.Scope` (`pkg/kit/scope`), không nhận tenant trần; xem
-`roadmap/121-scope-for-data-outside-metap.md`.
+ADR-121 (`architectures/09-adr/00-index.md`).
 
 ## 3. Thêm ràng buộc khi ghi (guard)
 
-Một guard là một decorator của `crud.RecordBackend`: nhúng `passthrough`, chỉ ghi đè lời gọi cần
+Một guard là một decorator của `action.Backend`: nhúng `passthrough`, chỉ ghi đè lời gọi cần
 chặn. Ghép thành chuỗi ở **một** chỗ, gắn vào `app.Options.WrapBackend`.
 
 Mẫu: `waap/m-management/zones/guard/` (`quota.go`, `validation.go`, `domain.go`, `account.go`,
@@ -234,8 +234,8 @@ Cấm: `if role == "..."` trong handler; dùng `platform_admin` cho tính năng 
 
 ## 7. Gọi service khác và gọi ra ngoài
 
-- Record của service khác: `recordclient.New(url, nil)` (là `crud.RecordBackend` và
-  `crud.ActionInvoker`), chuyển tiếp token người gọi. Mẫu: `m-management/zones/guard/reference.go`.
+- Record của service khác: `recordclient.New(url, nil)` (là `action.Backend` và
+  `action.Invoker`), chuyển tiếp token người gọi. Mẫu: `m-management/zones/guard/reference.go`.
 - Việc không phải record giữa hai service: `httpx.NewInternalClient(base, secret, timeout).GetData(...)`
   phía gọi, `httpx.RequireSecret(secret)` phía nhận (503 nếu chưa cấu hình, 401 nếu sai). Mẫu:
   `billing.PlanLookup` và `m-management/billing/actions.go`.
@@ -275,7 +275,7 @@ Mẫu: `waap/m-management/billing/config.go`, `m-management/zones/config.go`. C�
 - Đơn vị: hàm nghiệp vụ thuần; guard dùng `crudmock.RecordBackend` (xem `m-management/zones/guardedbackend_test.go`,
   `newGuarded`), mock chặt nên sai thứ tự gọi sẽ hỏng test.
 - Tích hợp: build tag `integration`, `metap/pkg/testkit` (Postgres thật). Gọi action qua
-  `crud.ActionRegistry.Invoke` thay vì dựng HTTP (xem helper `invoke` trong
+  `action.Registry.Invoke` thay vì dựng HTTP (xem helper `invoke` trong
   `m-management/alerting/alertingservice_postgres_test.go`).
 - Cấu hình trong test: dựng `Config{...}` trực tiếp, không `t.Setenv`.
 

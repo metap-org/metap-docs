@@ -1,16 +1,32 @@
-# 5. Building Block View
+# 5. Building Blocks
 
-C4 Container + Component, Logical View, các core service, mô hình dữ liệu, thiết kế DB, ranh
-giới service, và Development View — tách thành 5 file dưới `05-building-blocks/` (2026-09-03, vì
-file gộp trước đó đã 694 dòng, dài gấp ~4 lần file thứ nhì trong `docs/architectures/`; cùng lý do
-+ cùng cách làm `docs/roadmap.md` từng được tách thành `docs/roadmap/*.md` ngày 2026-08-24). Trang
-này chỉ còn là mục lục — nội dung thật nằm ở từng file con.
+```
+transport   pkg/web (+web/middleware)        quyền khai một lần mỗi nhóm route
+  └ services  pkg/action, internal/admin/<slice>, internal/signin   lỗi là *action.Error
+     └ lõi      metadata · permission · query · workflow · audit · reconciler
+        └ Postgres (pgx, mở theo request qua tenancy.Router) + outbox → eventbus → RabbitMQ
+```
 
-| Mục | Nội dung |
+| Package | Vai trò |
 |---|---|
-| [5.1 C4 Diagrams (Containers & Components)](../05-building-blocks/01-c4-diagrams.md) | Các layer cấp cao, C4 Level 2 (Containers), C4 Level 3 (Components bên trong API Server) |
-| [5.2 Logical View (class-level)](../05-building-blocks/02-logical-view.md) | Các type/class và quan hệ phụ thuộc đứng sau component diagram ở 5.1 |
-| [5.3 Whitebox: Core Services](../05-building-blocks/03-core-services.md) | Metadata Registry, Control Plane (Router/Multi-Tenancy), CRUD Service, Permission Service, Query Planner, Workflow Functions, Outbox and EventBus |
-| [5.4 Data Model & Database Design](../05-building-blocks/04-data-model.md) | Bảng `records` tổng quát, lộ trình dedicated-table, Database Design (ER diagram) |
-| [5.5 Service Boundaries & Development View](../05-building-blocks/05-service-boundaries-and-dev-view.md) | Quy tắc phụ thuộc giữa layer, sơ đồ workspace (Cargo + pnpm) |
-| [5.6 Tham chiếu metadata của entity](../05-building-blocks/06-metadata-reference.md) | Từng thành phần của `EntityDefinition`: field, ListView, Workflow, Audit, Actions, `RefEntity` và `RelatedView` |
+| `pkg/kit` | stdlib-only: `httpx`, `router`, `env`, `shutdown`, `errcode`, `standard`, `scope` |
+| `pkg/metadata` | `MetadataRegistry`, DSL, OpenAPI sinh từ metadata |
+| `pkg/action` | `Service`/`Backend`, declared action, `Registry`, lỗi `*action.Error` |
+| `pkg/permission` | RBAC/ABAC, role theo scope, resource quyền ảo (`rolestore`, `policypg`) |
+| `pkg/query` | `PlanList`/`PlanAggregate`, JQL |
+| `pkg/workflow`, `pkg/audit` | transition có guard; audit chuỗi băm (enqueue → drain) |
+| `pkg/reconciler`, `pkg/db/migrate` | sinh/áp migration (không chạy lúc boot) |
+| `pkg/tenancy` | `Router`, `TenantRegistry`, `WorkspaceLifecycle`, `tenantctx` |
+| `pkg/auth/*` | `identity`, `jwks`, `sso`, `oauthserver`, `mail`, `workspace`, `captcha` |
+| `pkg/messaging/*` | `outbox`, `eventbus`, `events`, `notify` |
+| `pkg/jobs/*` | `cron` (job, claim), `scheduler` (ticker, executor) |
+| `pkg/secrets` | `Store`, derive ref; `secrets/backend` cho Vault/AWS/GCP/DB |
+| `pkg/config`, `pkg/db` | cấu hình tầng + file YAML; kết nối, health |
+| `pkg/virtual` | entity trên kho ngoài |
+| `pkg/recordclient` | `Backend`/`Invoker` qua REST |
+| `pkg/app`, `pkg/bootstrap`, `pkg/testkit` | khởi động dịch vụ, bootstrap lần đầu, test DB |
+| `internal/` | `admin/<slice>`, `signin`, `scim`, `access`, `authctx`, route tuỳ chọn |
+
+Ranh giới cố định: `action.Service` là thứ duy nhất route gọi cho record; route không import pgx/AMQP;
+không package thư viện nào biết entity nghiệp vụ. Model dữ liệu: bảng entity có 9 cột framework + cột field có kiểu;
+bảng nền tảng (`meta_*`, `users`, `roles`…) ở `migrations/`.
