@@ -17,8 +17,8 @@ lớp riêng, và sửa một chỗ khi cần tuỳ biến. Bốn slice đầu t
 | `contract_test.go` | `runStoreContract`: những gì **mọi** Store phải làm. Chạy trên memstore (unit) và pgstore (integration) | | |
 | `pgstore_postgres_test.go` | `//go:build integration`: chạy contract trên Postgres thật | | |
 
-Mức truy cập và route **không** nằm trong slice: chúng ở `operationAccess` (`internal/httpapi/ops_admin.go`), một bảng duy nhất, có test.
-`internal/httpapi` chỉ decode, gọi service, bọc kết quả.
+Mức truy cập và route **không** nằm trong slice: chúng ở `operationAccess` (`pkg/web/ops_admin.go`), một bảng duy nhất, có test.
+`pkg/web` chỉ decode, gọi service, bọc kết quả.
 
 ## Dùng `kernel` (`internal/admin/kernel`)
 

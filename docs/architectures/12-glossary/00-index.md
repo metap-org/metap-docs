@@ -1,35 +1,22 @@
 # 12. Glossary
 
-| Term | Meaning |
+| Thuật ngữ | Nghĩa |
 |---|---|
-| **Entity** | Một kiểu đối tượng nghiệp vụ được khai báo một lần dưới dạng `EntityDefinition` (một module Rust, ví dụ `../metap-demo-crm/src/entities/customer_entity.rs`) — field, list view, workflow. Không có bảng database riêng; được lưu trong bảng `records` chung. |
-| **`records` table** | *(Lịch sử: đã bỏ 2026-09-14; từ 2026-11-14 không còn `data jsonb`, mỗi field một cột có kiểu.)* Bảng chung duy nhất mà dữ liệu của mọi entity nằm trong đó — các cột tenant/entity/status/code cùng một cột `data jsonb` cho các field do metadata quyết định. |
-| **Tenant** | Một ranh giới cô lập; mọi row nghiệp vụ, mọi query, mọi permission check đều được scope theo `tenant_id`. |
-| **`Router`** | `metap-control::Router` — điểm duy nhất mở transaction tenant-scoped, thay cho `CrudService` nhận thẳng `PgPool`. Quyết định route đi đâu dựa trên `TenantStrategy` tra từ `control.tenants` (qua `RegistryCache`, TTL 30s). |
-| **`TenantStrategy`** | `Schema { schema_name }` (trial, `SET LOCAL search_path`, thực tế luôn ghim `"public"`) hoặc `DedicatedDb { dsn_secret_ref }` (paid, một `PgPool` riêng resolve DSN qua `SecretStore`) — cột `control.tenants.strategy`. |
-| **`SecretStore`** | Trait của `metap-control` để resolve DSN cho tenant `DedicatedDb` — `EnvStore` (đọc biến môi trường) hoặc `VaultStore` (HashiCorp Vault, KV v2, token hoặc AppRole auth kèm auto-renewal). |
-| **Outbox pattern** | Ghi một event vào một bảng DB trong cùng transaction với thay đổi nghiệp vụ, rồi drain nó sang RabbitMQ (qua trait `EventBus`) từ một process riêng biệt (`outbox-publisher`) — tránh mất event khi broker bị down. |
-| **`EventBus`** | Một trait của `metap-infra` mà event được publish thông qua đó (`RabbitEventBus` là implementation duy nhất) — chính là seam cho phép một broker tương lai (Kafka, NATS, ...) được thay thế vào phía sau `outbox-publisher` mà không cần đụng tới các service enqueue event. |
-| **`AuditTrailStore`** | Trait pluggable của `metap-audit` (audit finding 05) mà `CrudService` ghi audit trail thông qua đó — `PostgresAuditTrailStore` là implementation mặc định, sở hữu `PgPool` riêng nên có thể trỏ một database khác hoàn toàn với database nghiệp vụ. Khác `EventBus`: ghi *sau* khi transaction nghiệp vụ đã commit (best-effort), không cùng transaction — vì đối tượng object-safe có thể trỏ DB khác không thể share transaction của caller. |
-| **Audit trail (nghiệp vụ)** | Một dòng ghi lại ai đổi gì, trên record nào, khi nào, vì sao — cho cả 4 write (`create`/`update`/`delete`/`transition`), opt-in theo từng entity (`EntityDefinition.audit`). Khác `workflow_events` (chỉ ghi transition giữa các state của workflow engine, không phải audit nghiệp vụ chung) — hai cơ chế tách biệt, không dùng chung bảng. |
-| **`MetadataCompiler`** | Kiểm tra hợp lệ một `EntityDefinition` tại thời điểm đăng ký (field trùng lặp, tham chiếu treo, workflow sai định dạng) và tính một hash tất định cho hình dạng của nó. |
-| **`MetadataDriftService`** | So sánh hash metadata hiện tại của một entity với hash được ghi nhận lần gần nhất ở mỗi lần boot; cảnh báo (không bao giờ crash) khi có drift. |
-| **`IndexReconciler`** | Đọc `EntityField.indexed`/`unique`/`searchMode` và tạo các index partial expression / GIN tương ứng trên `records`, một cách idempotent, lúc boot và qua một lần gọi reconcile thủ công. |
-| **RBAC** | Role-Based Access Control — một policy cấp quyền dựa trên các role được gán cho người gọi. |
-| **ABAC** | Attribute-Based Access Control — quyền cấp bởi một policy còn phụ thuộc thêm vào một điều kiện thuộc tính (`PolicyCondition`), được đánh giá dựa trên request context hoặc bản thân record. |
-| **`PermissionSnapshot`** | Một batch policy của một tenant/entity, tính theo từng lời gọi `CrudService`, được load một lần rồi tái sử dụng — không phải một cache xuyên request. |
-| **`PolicyExplainer`** | Tạo ra một trace chỉ-đọc của mọi policy được xem xét cho một request giả định, phục vụ debug ở phía admin. |
-| **`PolicyEffect`** | `allow` hoặc `deny` — cột `policies.effect`. Deny-overrides-allow: `metap_permission::evaluate_policies` trả `Deny` nếu có ít nhất một policy `deny` khớp, bất kể có bao nhiêu `allow` cũng khớp. |
-| **Cross-record condition** | Một điều kiện policy record-level tham chiếu sang một record khác qua dotted attribute path (vd `"referredBy.status"`), resolve 1-hop qua field kiểu `Reference`. Chỉ áp dụng cho thao tác trên một record đơn (`get`/`update`/`transition`/`delete`), không áp dụng `list()`. |
-| **Keyset pagination** | Phân trang theo kiểu "cho tôi các row sau giá trị cursor này," không phải theo offset dạng số — vẫn hiệu quả trên bảng lớn và ổn định khi có insert đồng thời, không như `OFFSET`. |
-| **Cursor** | Một token mờ (opaque), mã hóa base64, mã hóa giá trị field sort + id + hướng sort của row cuối cùng, dùng để lấy trang tiếp theo. |
-| **`searchMode: "fts"`** | Cờ opt-in theo từng field, chuyển cách match filter của field đó từ substring (`ILIKE`) sang full-text search thật của Postgres (`tsvector`/`plainto_tsquery`). |
-| **Workflow transition** | Một thay đổi state có gác cổng (một `PolicyCondition`, không phải một hàm), atomic, trên `stateField` của một entity, được ghi log vào `workflow_events` và phát ra như một outbox event. |
-| **`validator` (workflow)** | Điều kiện (`PolicyCondition`) chạy trên dữ liệu *sau khi* payload của transition đã được merge và field-validate — khác `guard`, vốn chỉ thấy dữ liệu record trước khi transition. Lỗi trả `422 validator_failed`. |
-| **`set_fields` (post-function)** | Một `WorkflowTransition` post-function thuần khai báo (`HashMap<String, PolicyValue>`), chạy sau `validator`, gán field hệ thống (vd `closedBy` từ `context.userId`) — cố ý không cho chạy code tuỳ ý để giữ `metap-workflow` entity-agnostic. |
-| **Native column** | Cột có kiểu riêng của một field entity (roadmap 106). Thay hoàn toàn `data jsonb`; `code`/`status` là cột hệ thống. Bảng còn `data` bị từ chối cho đến khi `migrate-to-native-columns`. |
-| **Table-per-entity** | Chiến lược lưu trữ thay thế cho bảng `records` JSONB dùng chung: một entity được cấp bảng vật lý riêng, schema-qualified vào schema `entities` (không bao giờ `public`). `metap-reconciler::reconcile()` (`introspect → diff → plan → execute`) đưa entity lên bảng riêng đó một cách idempotent; `EntityDefinition.table_name` là cái công tắc chọn `"records"` (mặc định) hay bảng riêng — `CrudService`/`QueryPlanner` xử lý cả hai như nhau. `../metap-demo-jira` (Phase 21) là consumer đầu tiên gọi `reconcile()` thật. |
-| **C4 Model** | Ký hiệu diagram cấu trúc bốn tầng của Simon Brown: Context → Container → Component → Code. Được dùng ở đây cho Context ([03](../03-context/00-index.md)), Container + Component ([05](../05-building-blocks/00-index.md)). |
-| **4+1 View Model** | Mô tả hệ thống theo năm góc nhìn của Philippe Kruchten: Logical, Process, Development, Physical, cộng thêm Scenarios. Được lồng vào các mục arc42 của tài liệu này — Logical + Development vào [05](../05-building-blocks/00-index.md), Process + Scenarios vào [06](../06-runtime/00-index.md), Physical vào [07](../07-deployment/00-index.md). |
-| **arc42** | Một khung mẫu tài liệu kiến trúc phần mềm gồm 12 mục (không phải một ký hiệu diagram) — cấu trúc mục mà toàn bộ thư mục `docs/architectures/` này tuân theo. |
-| **ADR** | Architecture Decision Record — dự án này ghi quyết định trực tiếp vào [09](../09-adr/00-index.md) (trước đây qua một quy trình design-spec `docs/superpowers/specs/*.md`, đã ngừng sử dụng ngày 2026-08-07). |
+| **Entity** | Kiểu đối tượng nghiệp vụ khai báo một lần bằng `EntityDefinition` (field, list view, workflow, action, scope); có bảng riêng, mỗi field một cột có kiểu |
+| **MetadataRegistry** | Nơi giữ định nghĩa entity; chỉ đọc sau khi khởi động |
+| **Declared action** | Thao tác không phải CRUD/transition, khai trên entity và phục vụ ở `POST …/actions/{action}` |
+| **Backend** (`action.Backend`) | Giao diện đọc/ghi record; `Service` là cài đặt Postgres, `recordclient` qua REST, `virtual` trên kho ngoài |
+| **Outbox** | Bảng event ghi trong transaction nghiệp vụ, `outbox-publisher` đẩy sang RabbitMQ |
+| **EventBus** | Interface broker (RabbitMQ) |
+| **Audit chain** | Chuỗi băm `seq/prev_hash/hash` của audit entry; một chuỗi mỗi database |
+| **Tenant** | Khoá định tuyến chọn database; một DB một tenant, không lưu trong bảng |
+| **Registry / Lifecycle** | `TenantRegistry`: tenant→DB; `WorkspaceLifecycle`: xoá/đổi tên workspace — do tenant-manager cung cấp |
+| **Scope** (`scope.Scope`) | Giới hạn thu hẹp theo chiều cho kho ngoài; zero value bị từ chối |
+| **Scoped role** | Role chỉ có hiệu lực trong một tài nguyên (`role_assignments`) |
+| **RBAC / ABAC** | Role→action tra ở router; điều kiện theo thuộc tính khi entity cần |
+| **Resource** | Quyền ảo không thuộc entity (`resource:<name>`) |
+| **Issuer / Verifier** | Service ký token (JWKS) / service chỉ xác minh |
+| **Virtual entity** | Entity phục vụ bởi `pkg/virtual` từ kho ngoài |
+| **Bootstrap** | Khai báo role, grant, tài khoản đầu tiên; chỉ cộng thêm |
+| **Keyset pagination** | Phân trang theo `cursor`, ổn định hơn offset |
+| **JQL** | Ngôn ngữ lọc lồng nhau của `GET /api/{entity}?jql=` |
