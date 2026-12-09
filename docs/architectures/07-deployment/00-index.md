@@ -10,3 +10,30 @@
 - Sau reverse proxy đặt `TRUSTED_PROXIES`, nếu không mọi người dùng chung một bucket rate limit.
 - Một tenant một DB; tenant→DB do `tenant-manager`/`app.Options.Registry`; sản phẩm một DB dùng `SingleDatabase`.
 - Cookie `Secure` trừ `COOKIE_SECURE=false` (chỉ dev http).
+
+```mermaid
+flowchart LR
+  subgraph proxy["Reverse proxy (đặt TRUSTED_PROXIES ở service)"]
+    nginx["nginx / LB"]
+  end
+  subgraph run["Tiến trình"]
+    svc["Service (app.Main)"]
+    pub["outbox-publisher"]
+    cron["cron-scheduler"]
+    mig["migrate up (chạy trước)"]
+  end
+  subgraph infra["Hạ tầng"]
+    pg[("PostgreSQL")]
+    mq["RabbitMQ"]
+    rd["Redis / Dragonfly"]
+    vt["OpenBao / Vault (tuỳ chọn)"]
+  end
+  nginx --> svc
+  mig --> pg
+  svc --> pg
+  svc --> rd
+  svc --> vt
+  pub --> pg
+  pub --> mq
+  cron --> pg
+```

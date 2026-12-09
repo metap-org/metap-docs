@@ -30,3 +30,12 @@ transport   pkg/web (+web/middleware)        quyền khai một lần mỗi nhó
 Ranh giới cố định: `action.Service` là thứ duy nhất route gọi cho record; route không import pgx/AMQP;
 không package thư viện nào biết entity nghiệp vụ. Model dữ liệu: bảng entity có 9 cột framework + cột field có kiểu;
 bảng nền tảng (`meta_*`, `users`, `roles`…) ở `migrations/`.
+
+## Chi tiết
+
+- [5.1 Sơ đồ C4](01-c4-diagrams.md): bối cảnh, container, component
+- [5.2 Logical view](02-logical-view.md): phụ thuộc giữa các package
+- [5.3 Core services](03-core-services.md)
+- [5.4 Data model](04-data-model.md): ER của bảng nền tảng
+- [5.5 Service boundaries và development view](05-service-boundaries-and-dev-view.md)
+- [5.6 Metadata reference](06-metadata-reference.md): các khai báo của một entity
