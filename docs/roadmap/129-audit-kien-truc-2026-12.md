@@ -111,8 +111,11 @@ Có thể chạy song song A–B–K, C–D, E–F, G–J nếu chủ dự án �
 
 Chưa có.
 
-## 5. Cần chủ dự án quyết trước khi bắt đầu
+## 5. Quyết định phạm vi (2026-12-10, chủ dự án giao cho người làm audit tự quyết)
 
-- Phạm vi có gồm waap và tenant-manager (mục I) hay chỉ metap.
-- Có chạy song song nhiều agent không.
-- Ngưỡng "v1": danh sách những gì phải ổn định (REST, metadata DSL, `pkg/action`, cấu hình) để phân P0 với P1.
+- **Phạm vi:** metap toàn bộ; waap và tenant-manager ở mức cách dùng metap và hợp đồng giữa các repo (mục I, K); platform-ui chỉ hợp đồng.
+- **Không chạy song song nhiều agent:** một người đọc hết để các phán đoán nhất quán; số liệu lấy bằng công cụ.
+- **Bề mặt phải ổn định cho v1** (thay đổi sau v1 cần chính sách tương thích): REST `/api/{entity}` và route action, dạng lỗi
+  `{"error":{code,message}}` và các mã trong `errcode`, metadata DSL (`metadata.*`), API viết handler (`pkg/action`), `app.Options`, tên khoá
+  cấu hình và biến môi trường, chuỗi migration nền tảng. Mọi thứ khác trong `pkg/` được coi là chưa ổn định; `internal/` không cam kết gì.
+- Phân mức: lỗi hoặc lệch làm vỡ hay khoá cứng bề mặt trên là P0; lệch khỏi ADR/quy ước mà sửa sau v1 tốn hơn là P1; còn lại P2.
