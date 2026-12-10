@@ -1,6 +1,6 @@
 # 129. Audit kiến trúc trước v1 (kế hoạch, 2026-12)
 
-**Trạng thái: kế hoạch, chưa bắt đầu.**
+**Trạng thái: đợt 1 xong (2026-12-10), xem mục 4.**
 
 Roadmap 123 đã audit quy ước, bảo mật bề mặt và tính đúng đắn của từng đoạn mã. Đợt này hỏi câu hỏi khác: kiến trúc hiện tại có
 đúng như ADR nói không, và cái gì phải chốt hoặc bỏ trước khi gọi là v1. Không sửa trong lúc audit; mỗi phát hiện ghi lại, rồi sửa theo
@@ -107,9 +107,52 @@ viết tay chỉ khi action không diễn đạt được, mọi listener qua `p
 
 Có thể chạy song song A–B–K, C–D, E–F, G–J nếu chủ dự án đồng ý dùng nhiều agent.
 
-## 4. Kết quả
+## 4. Kết quả (đợt 1, 2026-12-10)
 
-Chưa có.
+Số liệu lấy bằng `go list` (đồ thị import), `deadcode` chạy từ mọi binary của metap, waap và tenant-manager, một DB dựng từ 70 migration,
+và grep. Danh sách hàm không binary nào gọi: `129-deadcode-2026-12-10.txt` (125 hàm, 17 trong đó là bản giả cho test).
+
+### Tóm tắt
+
+Không có P0: không lệch nào khoá cứng hay làm vỡ bề mặt v1. Kiến trúc tầng giữ đúng (một chiều, slice admin không import nhau, kit chỉ
+stdlib). Phần lớn phát hiện là **hai cách làm cùng một việc** và **mã chết còn lại sau các đợt bỏ tính năng**, cần chốt trước v1 vì sau
+v1 mỗi thứ export là một cam kết.
+
+### P1: nên sửa trước v1
+
+| # | Hạng mục | Phát hiện | Bằng chứng | Đề xuất |
+|---|---|---|---|---|
+| 1 | K, B | **Hai cách phục vụ declared action.** tenant-manager đăng ký qua `app.Options.Actions` + `action.Registry` (`action.OnRecord`); waap tự gắn từng route `POST /api/<entity>/.../actions/<name>` bằng `web.RecordRoutes` + `web.CanRunAction` + `web.Record/Collection` trong `routes.go` của từng domain. Bảng "Which way to write an HTTP operation" trong CLAUDE.md chỉ nói cách thứ nhất. `web.Record` và `action.Record` trùng tên, khác nghĩa. | `m-management/zones/zone/routes.go:57-90`; `tenant-manager/actions.go:59`; `pkg/web/entityroutes.go:44,95` | Chọn một cách cho v1 (gợi ý: giữ cả hai nhưng ghi rõ khi nào dùng cách nào, đổi tên `web.Record*` để không trùng `action.Record`), cập nhật CLAUDE.md. |
+| 2 | B | **Cả hệ con không binary nào dùng**, vẫn export: `pkg/permission/cache` (MemoryCache, RedisCache, `NewPermissionServiceWithCache`), `eventbus.HandlerRegistry`, `sso` đăng nhập OAuth2 và `tenantauth` provider (`OAuth2Login*`, `FindOidcUser`, `JitProvisionOidcUser`, `LocalPasswordProvider`), `action.Gated`, `tenancy.ProvisionSchema` (schema-per-tenant đã bỏ ở roadmap 128), `reconciler` migration/quarantine (`RunMigration`, `Preflight`, `QuarantineBadRows`), `db/migrate.Run`. | `129-deadcode-2026-12-10.txt` | Xoá, hoặc chuyển vào `internal/` nếu còn test cần; mỗi thứ giữ lại phải có người dùng thật. |
+| 3 | E | **Hai đường ghi audit ở admin.** `kernel.run` dùng `Sink` (nguyên tử, qua outbox) khi có, `Fallback` (ghi thẳng, bỏ lỗi `_ = store.Record`) khi không; production có Sink (`pkg/web/state.go:297`) nhưng `WriteAudit` vẫn được gọi trực tiếp ở `kernel.go:252` và `deps.go:253`. Hai mục mở của roadmap 123 (`ResendInvitation`, `VerifyDomain`) vẫn ghi sau khi đổi dữ liệu. | `internal/admin/kernel/kernel.go:275-285`, `change.go:150` | Rà mọi chỗ gọi `WriteAudit`/`Auditor().Record`; đưa về Sink hoặc ghi rõ vì sao không. Bỏ `Fallback` khỏi đường production. |
+| 4 | G | **Partition audit chỉ được tạo bởi `cron-scheduler`.** Migration tạo sẵn đến 2027-12; sau đó nếu không chạy cron-scheduler, mọi entry rơi vào partition `default`. waap không chạy cron-scheduler. | `pkg/jobs/scheduler/auditpartitions.go`, `cmd/cron-scheduler/main.go:225`; waap `m-deploy` không có cron-scheduler | Cho `app.Run` (hoặc audit drain) gọi `audit.EnsurePartitions`, hoặc ghi vào checklist vận hành. |
+| 5 | K, A | **tenant-manager dùng `http.NewServeMux` trần** cho `/lifecycle`, trái luật "một router"; `.golangci.yml` của tenant-manager không có depguard của metap, và depguard cũng không chặn được `http.NewServeMux` (chỉ chặn `chi`). | `tenant-manager/lifecycle/handler.go:34` | Đổi sang `pkg/kit/httpx/router`; thêm `forbidigo` cho `http.NewServeMux` ở cả hai repo; đồng bộ `.golangci.yml`. |
+| 6 | K, J | **Mã lỗi gõ bằng chuỗi trong chính metap**, có cặp bị lặp: `tenant_unavailable`/`tenant_not_found` ở cả `pkg/web/errors.go:32-38` và `pkg/action/helpers.go:195-199`; `cron_job_not_found` (`cronroutes/routes.go:31`), `unknown_list_view` (`action/list.go:166`), `no_workflow` (`action/transition.go:130`), `not_found` (`kit/httpx/router/router.go:152`). Mã lỗi là bề mặt v1. | như cột trước | Đưa vào `errcode`, bỏ bản lặp ở `web/errors.go`. |
+| 7 | K | **Quản trị cron và dashboard viết tay**, còn mọi quản trị khác là typed operation (`adminOp` + `operationAccess`): `/admin/cron-jobs*`, `PUT /dashboards/tenant-default`. Không có trong OpenAPI `/metadata/api.json`. | `pkg/web/testdata/routes.golden` | Chuyển sang typed operation, hoặc ghi lý do ngoại lệ. |
+| 8 | J | **CLAUDE.md của metap còn nhiều câu sai so với mã:** `control.*` "vẫn còn `tenant_id`" (DB không có schema `control`), "`PLATFORM_TENANT_ID`/`/platform/config*` stay", 7 tên field "gateway" GraphQL, `switch-tenant`, `pkg/identity/mfa.go`, `peripherals.VerifyCredentials`, "reconcile `Entities` in order" lúc boot, "HTTP and gRPC use the same verifier", `httpapi/scim.go`, `../metap-demo-jira/web`. | grep trên `CLAUDE.md` | Viết lại CLAUDE.md (đã nằm trong roadmap), lấy bảng này làm danh sách sửa. |
+
+### P2: sau v1 cũng được
+
+| # | Hạng mục | Phát hiện | Đề xuất |
+|---|---|---|---|
+| 9 | A | Luật depguard chỉ phủ một phần ranh giới ADR: không có luật "slice admin không import slice khác", "lõi không import `pkg/web`" cho `pkg/query`, `pkg/metadata`, `pkg/jobs`... Hiện mã vẫn đúng (đồ thị import không có cạnh sai), nhưng không gì giữ nó. `pkg/jobs/scheduler` import `pkg/action` (worker ở tầng service, không phải lỗi). | Thêm luật depguard tương ứng. |
+| 10 | C | 6 khoá ngoại không có index đứng đầu: `meta_invitations(user_id)`, `meta_mfa_challenges(user_id)`, `meta_oauth_authorization_codes(client_id)`, `meta_oauth_clients(service_user_id)`, `meta_oauth_pending_authorizations(client_id)`, `meta_oauth_refresh_tokens(replaced_by)`. | Thêm index khi bảng lớn lên (xoá user/client quét cả bảng). |
+| 11 | C, D | `meta_reconciler_entity_status` còn cột `tenant_id` (bảng duy nhất), `pkg/reconciler/status.go` vẫn lọc theo nó. | Bỏ cột ở migration tiếp theo. |
+| 12 | F | Trạng thái toàn cục ghi lúc chạy: `metadata.SubmitEntity`, `permission.DeclareResource`, `bootstrap.Submit` (registry từ `init()`, chấp nhận được), `identity.UseMFASecretSealer`, `env.SetFallback`. Hai cái sau là cấu hình đặt lúc khởi động qua biến toàn cục. | Chấp nhận, ghi vào ADR; không thêm biến toàn cục mới. |
+| 13 | G | `cmd/notification-worker` chỉ log mọi workflow transition, không deploy nào chạy nó. | Xoá hoặc ghi là ví dụ. |
+| 14 | B | `web.WriteJSON = httpx.WriteJSON` là biến forward, trái quy tắc "không thêm hàm chỉ gọi hàm khác". | Bỏ, gọi thẳng `httpx`. |
+| 15 | K | waap: `spike/adr-0031` (mã thử nghiệm, `http.Error`) còn trong repo. | Xoá hoặc chuyển ra ngoài. |
+| 16 | I | platform-ui vẫn gửi `expand`, backend bỏ qua. | Quyết bỏ `expand` (cả FE) hay làm lại. |
+
+### Đã kiểm, không phải lỗi
+- Đồ thị import một chiều; `pkg/web` chỉ giữ `pgxpool` làm handle, không import `pgconn`/`pgtype`/AMQP; slice admin không import nhau; `kit` chỉ stdlib.
+- DB dựng từ migration: chỉ còn một bảng có `tenant_id` (mục 11); không còn schema `control`; tên bảng thống nhất `meta_*`.
+- waap: 108 chỗ dùng `pkg/action`, route viết tay của control plane qua `httpx`; không có `CallHandler` tự đăng ký.
+
+### Chưa làm trong đợt này
+D (đường nhiều tenant end-to-end), F chi tiết (vẽ luồng xác thực), G (thứ tự khởi động, health của từng binary), H (độ phủ, xem dưới), I
+(hợp đồng `/lifecycle` hai phía), và đọc từng tham số `tenantID` còn thừa.
+
 
 ## 5. Quyết định phạm vi (2026-12-10, chủ dự án giao cho người làm audit tự quyết)
 
