@@ -78,19 +78,34 @@ Mỗi hạng mục: câu hỏi, cách kiểm, đầu ra.
 - tenant-manager: dùng hàm nội bộ nào của metap; hợp đồng `/lifecycle` có test hai phía.
 - platform-ui: kiểu sinh từ OpenAPI có lệch backend không; frontend còn gửi tham số backend bỏ qua (`expand`).
 
+### K. API nội bộ có tuân thủ cách viết của metap không
+Theo bảng "Which way to write an HTTP operation" của metap: record qua entity, thao tác khác qua declared action (`pkg/action`), route
+viết tay chỉ khi action không diễn đạt được, mọi listener qua `pkg/kit/httpx` và `router`, lỗi là `*action.Error` với mã từ `errcode`
+(hoặc `model/` ở waap), truy cập khai một lần mỗi nhóm route.
+- Liệt kê mọi route viết tay ở metap, waap, tenant-manager; mỗi route: vì sao không là action, đi qua gate nào.
+- Tìm `http.NewServeMux`, `http.Error`, `json.NewDecoder(r.Body)`, `json.NewEncoder(w)` ngoài `httpx`, mã lỗi gõ bằng chuỗi.
+- Kiểm `.golangci.yml` của từng repo có cùng luật depguard với metap không.
+- Khảo sát sơ bộ (2026-12-10), sẽ kiểm lại khi audit:
+  - waap: 108 chỗ dùng `pkg/action`, 0 `CallHandler` tự đăng ký; route viết tay chỉ `ingest` và `/health` của control, qua `httpx`.
+    `spike/adr-0031` dùng `http.Error` (mã thử nghiệm, nên xoá hoặc loại khỏi lint).
+  - tenant-manager: action viết bằng `action.OnRecord`; `lifecycle.Handler` dựng `http.NewServeMux` trần, trái luật "một router"
+    của metap, và `.golangci.yml` của repo không có luật depguard đó.
+  - metap: mã lỗi gõ bằng chuỗi ở `cronroutes` (`cron_job_not_found`), `pkg/web/errors.go` và `pkg/action/helpers.go` (`tenant_unavailable`,
+    `tenant_not_found`, lặp ở hai nơi), `pkg/action/list.go` (`unknown_list_view`), `transition.go` (`no_workflow`), `router.go` (`not_found`).
+
 ### J. Tài liệu so với mã
 - Mỗi ADR còn đúng không; `CLAUDE.md` (~70 KB) ghi gì sai hoặc đã cũ; arc42 05 có khớp package thật.
 
 ## 3. Cách làm
 
 1. **Thu thập số liệu (máy làm):** đồ thị import, deadcode ba repo, độ phủ test, danh sách biến toàn cục, so DB với baseline.
-2. **Đọc theo hạng mục:** A, B, E, F trước (ảnh hưởng v1 nhiều nhất), rồi C, D, G, H, I, J.
+2. **Đọc theo hạng mục:** A, B, K, E, F trước (ảnh hưởng v1 nhiều nhất), rồi C, D, G, H, I, J.
 3. **Ghi phát hiện:** mỗi phát hiện có mức (P0 chặn v1, P1 nên sửa trước v1, P2 sau v1), bằng chứng (`file:line` hoặc lệnh), đề xuất,
    và hạng mục ADR liên quan. Không sửa trong lúc audit.
 4. **Báo cáo:** điền mục 4 của file này; mục nào là quyết định (không phải lỗi) thì liệt kê riêng để chủ dự án chọn.
 5. **Sửa theo lô:** mỗi lô một PR, P0 trước.
 
-Có thể chạy song song A–B, C–D, E–F, G–J nếu chủ dự án đồng ý dùng nhiều agent.
+Có thể chạy song song A–B–K, C–D, E–F, G–J nếu chủ dự án đồng ý dùng nhiều agent.
 
 ## 4. Kết quả
 
