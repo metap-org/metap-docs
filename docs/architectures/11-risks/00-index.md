@@ -6,6 +6,6 @@
 - **Virtual entity:** ghi store trước, audit sau, không atomic; không policy cấp record/field.
 - **Deny policy theo nhóm role:** deny gắn role giữ ở scope A không áp ở scope B.
 - **Chưa làm:** WebAuthn, mã hoá TOTP secret tại chỗ, SAML role mapping, giới hạn session đồng thời, `expand` (khoá dành riêng, chưa có service giải quyết).
-- **`WorkspaceLifecycle` chưa có implementation** (cần REST endpoint + client ở tenant-manager): `/admin/owner/delete` trả 501.
+- **`WorkspaceLifecycle`** đã có implementation ở `tenant-manager` (`lifecycle.Handler` + `lifecycle.Client`); sản phẩm một DB (waap) không nối nên `/admin/owner/delete` trả 501 ở đó. Chưa có sản phẩm nhiều tenant nào dùng thử end-to-end.
 - **Thiếu test trực tiếp:** `storage/s3store`, một số `internal/*routes`.
 - **Phụ thuộc toolchain:** golangci-lint cục bộ có thể cũ hơn Go; CI là chuẩn.
