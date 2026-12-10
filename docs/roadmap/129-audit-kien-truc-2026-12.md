@@ -149,8 +149,17 @@ v1 mỗi thứ export là một cam kết.
 - DB dựng từ migration: chỉ còn một bảng có `tenant_id` (mục 11); không còn schema `control`; tên bảng thống nhất `meta_*`.
 - waap: 108 chỗ dùng `pkg/action`, route viết tay của control plane qua `httpx`; không có `CallHandler` tự đăng ký.
 
+### H. Độ phủ (integration, chỉ có Postgres, 2026-12-10)
+- Ba package cần dịch vụ ngoài thì fail vì máy audit không có: `messaging/eventbus` (RabbitMQ), `permission/cache` (Redis), `secrets/backend`
+  (OpenBao). CI có các dịch vụ này.
+- Thấp nhất (độ phủ do test trong chính package): `internal/admin/kernel` 7,5%, `permission/rolestore` 18,3%, `auth/sso` 31,4%,
+  `db/migrate` 38,2%, `auth/identity` 40,2%, `messaging/outbox` 40,3%, `internal/signin` 41,8%, `jobs/scheduler` 46,7%. Một phần được
+  test của package khác phủ (ví dụ `kernel` qua test của `internal/admin`), con số này không tính phần đó.
+- Không có test trong package: 4 nhóm `internal/*routes` (được `pkg/web` phủ gián tiếp), `kit/shutdown`, các `cmd/*`.
+- Đề xuất (P2): ưu tiên `rolestore` (quyền) và `auth/sso` (đăng nhập), vì là đường bảo mật.
+
 ### Chưa làm trong đợt này
-D (đường nhiều tenant end-to-end), F chi tiết (vẽ luồng xác thực), G (thứ tự khởi động, health của từng binary), H (độ phủ, xem dưới), I
+D (đường nhiều tenant end-to-end), F chi tiết (vẽ luồng xác thực), G (thứ tự khởi động, health của từng binary), I
 (hợp đồng `/lifecycle` hai phía), và đọc từng tham số `tenantID` còn thừa.
 
 
