@@ -8,7 +8,6 @@ Lõi Go hướng metadata, REST-only, cột có kiểu, migration review, JWKS m
 audit chuỗi băm, outbox, cron có lease, entity ảo, bootstrap, tenancy ra khỏi lõi (roadmap 128).
 
 ## Còn mở
-- `WorkspaceLifecycle` implementation + REST/client ở `tenant-manager` (workspace deletion đang 501).
 - WebAuthn; mã hoá TOTP secret ở trạng thái nghỉ; SAML role mapping; giới hạn session đồng thời.
 - `expand` chưa có service giải quyết (khoá dành riêng).
 - Test trực tiếp cho `storage/s3store`, `internal/*routes`.
