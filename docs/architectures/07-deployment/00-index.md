@@ -11,6 +11,15 @@
 - Một tenant một DB; tenant→DB do `tenant-manager`/`app.Options.Registry`; sản phẩm một DB dùng `SingleDatabase`.
 - Cookie `Secure` trừ `COOKIE_SECURE=false` (chỉ dev http).
 
+## Nối sản phẩm nhiều tenant với tenant-manager
+
+Sản phẩm một DB (như waap) không nối gì: `app.Options.SingleDatabase`, không `Lifecycle`, xoá workspace trả 501. Sản phẩm mỗi tenant một DB:
+
+1. Chạy `tenant-manager` với `LIFECYCLE_SECRET` (rỗng thì `/lifecycle` không phục vụ gì) và `TENANT_PURGE_INTERVAL_SECONDS` (vòng đánh dấu `deleted` tenant quá hạn; không drop DB, `provision.Drop` là bước riêng).
+2. Trong `main` của sản phẩm: `app.Options.Registry` = registry của tenant-manager (thêm `TenantLister` nếu cần drain audit/bootstrap mọi tenant) và `app.Options.Lifecycle = &lifecycle.Client{BaseURL, Secret}`.
+3. Hợp đồng: `lifecycle.ErrState` chính là `tenancy.ErrWrongState` (409); lỗi khác của `Client` (mạng, 5xx) là lỗi máy chủ, không bao giờ bị báo thành "đã có lịch xoá" hay "link không hợp lệ". Secret là niềm tin giữa các backend của người vận hành, tenant admin không thấy.
+4. Phía người dùng: chủ workspace gọi xoá (cần mật khẩu và mã MFA nếu có), nhận link huỷ qua email; huỷ bằng link hoặc bởi admin nền tảng trong thời gian giữ lại.
+
 ## Thứ tự khởi động từng tiến trình
 
 | Tiến trình | Cần có trước | Việc làm lúc khởi động |
