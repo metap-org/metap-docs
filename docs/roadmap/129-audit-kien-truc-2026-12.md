@@ -180,3 +180,14 @@ D (đường nhiều tenant end-to-end), F chi tiết (vẽ luồng xác thực)
   `{"error":{code,message}}` và các mã trong `errcode`, metadata DSL (`metadata.*`), API viết handler (`pkg/action`), `app.Options`, tên khoá
   cấu hình và biến môi trường, chuỗi migration nền tảng. Mọi thứ khác trong `pkg/` được coi là chưa ổn định; `internal/` không cam kết gì.
 - Phân mức: lỗi hoặc lệch làm vỡ hay khoá cứng bề mặt trên là P0; lệch khỏi ADR/quy ước mà sửa sau v1 tốn hơn là P1; còn lại P2.
+
+## Đã làm thêm (lô 4, 2026-12-11)
+
+- **Hợp đồng `/lifecycle`** (metap #159, tenant-manager #16): `tenancy.ErrWrongState` là lỗi duy nhất của `WorkspaceLifecycle` cho
+  "workspace không ở trạng thái áp dụng"; xoá workspace chỉ trả 409 cho đúng lỗi đó (trước đây lifecycle sập cũng bị báo
+  "đã có lịch xoá"). Thêm `TestTheLifecycleWireContract` (mã trạng thái, body, validation, sentinel qua client).
+- **E2E nhiều tenant** (metap #159): `TestTwoTenantsOnTheirOwnDatabasesNeverSeeEachOther` — hai tenant, mỗi tenant một DB, một service
+  và một router; dữ liệu, outbox không rò sang tenant kia, tenant bị suspend bị từ chối.
+- **Tài liệu**: luồng xác thực mỗi request, đăng nhập (chọn tenant, SSO enforced, MFA) ở `06-runtime`; thứ tự khởi động từng
+  tiến trình ở `07-deployment`. Phát hiện và sửa: `app.Run` không chạy publisher outbox (chỉ audit drain).
+

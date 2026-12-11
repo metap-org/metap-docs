@@ -61,6 +61,36 @@ sequenceDiagram
   Note over U,S: SSO OIDC/SAML cũng kết thúc ở Issue
 ```
 
+Mỗi request đã đăng nhập (`web.authenticate`, `pkg/web/auth.go`) — role luôn đọc lại từ DB, không tin token:
+
+```mermaid
+flowchart TD
+  R["Request"] --> H{"Có header Authorization?"}
+  H -- "có" --> T["token = Bearer"]
+  H -- "không" --> CK{"Cookie phiên + (method ghi) CSRF khớp?"}
+  CK -- "không" --> E401["401"]
+  CK -- "có" --> T
+  T --> K{"Tiền tố mk_ (API key)?"}
+  K -- "có" --> AK["ResolveAPIKeyContext: băm SHA-256, kiểm revoke/hết hạn trong SQL,\nvai trò của member"]
+  K -- "không" --> V["VerifyToken (JWKS, leeway 20s): lỗi → 401"]
+  V --> RC["ResolveRequestContext: role + thuộc tính ngữ cảnh đọc từ DB\n(member bị khoá → 401 account_disabled)"]
+  RC --> S{"Token có sid?"}
+  S -- "có" --> AS["ApplySessionClaim: hàng phiên bị thu hồi hoặc mất → 401 session_revoked;\nlast-seen ghi tối đa 1 lần/phút"]
+  S -- "không (API key, OAuth2, service token)" --> OA["OAuth scope nếu token có"]
+  AS --> OA
+  AK --> FWD["rc.ForwardedBearerToken = token"]
+  OA --> FWD
+  FWD --> GATE["Cổng của nhóm route: Public / Authenticated / Admin / SelfAuth"]
+```
+
+Đăng nhập, phần chọn tenant và SSO (bổ sung cho sơ đồ trên): `Login` xác thực theo tenant của request
+(`tenantId` trong body, hoặc `X-Tenant-ID` do proxy gắn); một người thuộc nhiều tenant mà chưa chọn thì nhận
+`SelectTenant`. Sau mật khẩu, `RequirePasswordAllowed` chặn (403 `sso_required`) mọi thành viên trừ owner khi tenant bật
+SSO enforced; rồi `mfaGate` (đã đăng ký → `mfaRequired`; tenant đòi MFA mà chưa đăng ký → `mfaSetupRequired`). Mọi đường
+(mật khẩu, MFA, SSO, mời, đặt lại mật khẩu) kết thúc ở `signin.Service.Issue`: tạo hàng `meta_sessions`, cắt các phiên cũ nhất
+vượt `auth.maxConcurrentSessions`, ký token mang `sid`. Chỉ service là issuer (`JWKS_KEYS_DIR`) mới ký; verifier trả
+501 `not_token_issuer` trước khi kiểm mật khẩu.
+
 Cron (at-least-once):
 
 ```mermaid
