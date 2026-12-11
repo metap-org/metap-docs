@@ -141,8 +141,17 @@ v1 mỗi thứ export là một cam kết.
 | 12 | F | Trạng thái toàn cục ghi lúc chạy: `metadata.SubmitEntity`, `permission.DeclareResource`, `bootstrap.Submit` (registry từ `init()`, chấp nhận được), `identity.UseMFASecretSealer`, `env.SetFallback`. Hai cái sau là cấu hình đặt lúc khởi động qua biến toàn cục. | Chấp nhận, ghi vào ADR; không thêm biến toàn cục mới. |
 | 13 | G | `cmd/notification-worker` chỉ log mọi workflow transition, không deploy nào chạy nó. | Xoá hoặc ghi là ví dụ. |
 | 14 | B | `web.WriteJSON = httpx.WriteJSON` là biến forward, trái quy tắc "không thêm hàm chỉ gọi hàm khác". | Bỏ, gọi thẳng `httpx`. |
-| 15 | K | waap: `spike/adr-0031` (mã thử nghiệm, `http.Error`) còn trong repo. | Xoá hoặc chuyển ra ngoài. |
+| 15 | K | ~~waap: `spike/adr-0031` dùng `http.Error`.~~ Không phải lỗi: là mã đo có chủ đích (module Go riêng, ADR-0031 dẫn tới để chạy lại), như `devtools/`. | Giữ. |
 | 16 | I | platform-ui vẫn gửi `expand`, backend bỏ qua. | Quyết bỏ `expand` (cả FE) hay làm lại. |
+
+### Đã sửa (P2, 2026-12-11, metap #154, tenant-manager #14)
+- **9:** luật `forbidigo` chặn `http.NewServeMux` (trừ router và SCIM, bỏ qua test); depguard `core-below-transport` và `slice-isolation`.
+- **10, 11:** migration 0070: index dưới 6 khoá ngoại; `meta_reconciler_entity_status` bỏ `tenant_id`, khoá theo tên entity.
+- **12:** giữ, ghi vào ADR (mục "Trạng thái toàn cục").
+- **13:** xoá `cmd/notification-worker` và `pkg/messaging/notify`.
+- **14:** bỏ `web.WriteJSON`; tenant-manager cũng dùng nó, đã đổi sang `httpx.WriteJSON`.
+- **H:** test thêm cho `rolestore` (18% → 63%) và `auth/sso` (31% → 56%).
+- **16 (`expand`):** chưa làm, cần chủ dự án quyết bỏ hay làm lại.
 
 ### Đã kiểm, không phải lỗi
 - Đồ thị import một chiều; `pkg/web` chỉ giữ `pgxpool` làm handle, không import `pgconn`/`pgtype`/AMQP; slice admin không import nhau; `kit` chỉ stdlib.

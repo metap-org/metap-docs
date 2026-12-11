@@ -106,6 +106,10 @@ hoặc bỏ nằm ở [dropped.md](dropped.md) kèm lý do ngắn. Mã `ADR-NNN`
   ở DB (AES-256-GCM) hoặc kho ngoài (Vault/OpenBao, AWS, GCP), tham chiếu dẫn xuất từ row; credential đang
   dùng không xoá được (409).
 
+- **Trạng thái toàn cục (roadmap 129).** Chỉ hai loại được phép: registry khai từ `init()` (`metadata.SubmitEntity`,
+  `permission.DeclareResource`, `bootstrap.Submit`) và cấu hình đặt một lần lúc khởi động (`identity.UseMFASecretSealer`,
+  `env.SetFallback`). Không thêm loại khác; thứ cần đổi theo request đi qua tham số.
+
 ## Công việc nền
 
 - **ADR-125b. Cron: lượt chạy được claim trước khi chạy** (lease token có hạn, gia hạn khi chạy, mất lease
