@@ -190,4 +190,8 @@ D (đường nhiều tenant end-to-end), F chi tiết (vẽ luồng xác thực)
   và một router; dữ liệu, outbox không rò sang tenant kia, tenant bị suspend bị từ chối.
 - **Tài liệu**: luồng xác thực mỗi request, đăng nhập (chọn tenant, SSO enforced, MFA) ở `06-runtime`; thứ tự khởi động từng
   tiến trình ở `07-deployment`. Phát hiện và sửa: `app.Run` không chạy publisher outbox (chỉ audit drain).
+- **#7 (route cron/dashboard viết tay) — quyết định: chưa chuyển sang typed operation.** 11 route (~850 dòng), đều đã nằm đúng một
+  nhóm truy cập, có test và có trong `routes.golden`; chuyển sẽ đổi `api.golden.json`, buộc sinh lại kiểu của platform-ui và
+  chạm API mà UI đang dùng, mà lợi ích chỉ là mô tả OpenAPI. Làm khi platform-ui thật sự cần client có kiểu cho cron/dashboard;
+  lúc đó chuyển cả hai nhóm cùng lúc để không có nửa này nửa kia.
 
