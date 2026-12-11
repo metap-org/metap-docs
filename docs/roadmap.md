@@ -8,6 +8,7 @@ Lõi Go hướng metadata, REST-only, cột có kiểu, migration review, JWKS m
 audit chuỗi băm, outbox, cron có lease, entity ảo, bootstrap, tenancy ra khỏi lõi (roadmap 128).
 
 ## Còn mở
+- **Audit kiến trúc trước v1:** kế hoạch ở `roadmap/129-audit-kien-truc-2026-12.md`, chờ chủ dự án chốt phạm vi.
 - Đã kiểm end-to-end waap bằng docker compose (2026-12): ổn.
 - **Đóng đường tenancy nhiều tenant:** `tenant-manager` đã có `lifecycle.Handler`/`Client`, nhưng chưa sản phẩm nhiều tenant nào nối `app.Options.Lifecycle` và chạy thử xoá workspace.
 - **Release v1:** chốt API REST và metadata, chính sách tương thích, bản `CLAUDE.md` gọn (còn ~70 KB, cần viết lại có review).

@@ -38,3 +38,4 @@ Mẫu cho phase mới: [00-skeleton.md](00-skeleton.md).
 | 126 | [126. Migration chạy tay theo file SQL đã review, có rollback (2026-11-28)](126-manual-reviewed-migrations.md) |
 | 127 | [127. Entity ảo trên kho dữ liệu ngoài metap: `Repository` (ADR, P0 thiết kế)](127-virtual-entities-over-external-stores.md) |
 | 128 | [128. Tenancy ra khỏi lõi metap: mỗi tenant một DB, quản lý tenant ở repo riêng (ADR, P0 th](128-tenancy-out-of-core.md) |
+| 129 | [129. Audit kiến trúc trước v1 (kế hoạch, 2026-12)](129-audit-kien-truc-2026-12.md) |
