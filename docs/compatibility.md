@@ -72,4 +72,4 @@ luôn ghi trong CHANGELOG. Phụ thuộc trực tiếp được cập nhật tro
 
 ## 7. Phát hành
 
-Quy trình, kiểm tra trước khi gắn tag và cách đọc CHANGELOG: xem `release.md` trong repo `metap`.
+Quy trình, kiểm tra trước khi gắn tag: `release.md` cùng thư mục; nhật ký thay đổi: `CHANGELOG.md` ở gốc repo `metap`.
