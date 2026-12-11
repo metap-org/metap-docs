@@ -151,7 +151,7 @@ v1 mỗi thứ export là một cam kết.
 - **13:** xoá `cmd/notification-worker` và `pkg/messaging/notify`.
 - **14:** bỏ `web.WriteJSON`; tenant-manager cũng dùng nó, đã đổi sang `httpx.WriteJSON`.
 - **H:** test thêm cho `rolestore` (18% → 63%) và `auth/sso` (31% → 56%).
-- **16 (`expand`):** chưa làm, cần chủ dự án quyết bỏ hay làm lại.
+- **16 (`expand`):** làm lại trong service (metap #155): tối đa 5 field tham chiếu, đọc theo lô với quyền người gọi, `null` khi mất hoặc không đọc được.
 
 ### Đã kiểm, không phải lỗi
 - Đồ thị import một chiều; `pkg/web` chỉ giữ `pgxpool` làm handle, không import `pgconn`/`pgtype`/AMQP; slice admin không import nhau; `kit` chỉ stdlib.
