@@ -32,7 +32,7 @@ Go buộc mọi gói dùng chung phải xuất, nên v1 chia hai tầng theo **t
 toàn bộ `pkg/kit/*`, và `migrations.FS`.
 
 **Tầng 2, thử nghiệm (có thể đổi ở bản minor, có ghi trong CHANGELOG):**
-`pkg/attachments`, `pkg/audit`, `pkg/auth/captcha`, `pkg/auth/oauthserver`, `pkg/auth/sso`, `pkg/dashboards`, `pkg/jobs/*`,
+`pkg/attachments`, `pkg/audit`, `pkg/auth/captcha`, `pkg/auth/oauthserver`, `pkg/auth/sso`, `pkg/auth/webauthn` (+ `webauthntest`), `pkg/dashboards`, `pkg/jobs/*`,
 `pkg/messaging/outbox`, `pkg/secrets/backend`, `pkg/storage/*`, `pkg/tenancy/split`, `pkg/workflow`, `pkg/web/internal/testhook`.
 Các gói này là phần ruột của nền tảng hoặc mới có một người dùng; chuyển lên tầng 1 khi một sản phẩm hạ nguồn thật sự cần và API đã yên.
 Muốn dùng gói tầng 2 trong sản phẩm: mở issue để nó được xét lên tầng 1.

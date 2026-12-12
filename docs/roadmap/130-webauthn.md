@@ -1,7 +1,7 @@
 # 130. WebAuthn (khoá bảo mật và passkey) làm yếu tố thứ hai
 
-Trạng thái: **bản thiết kế, chờ chủ dự án duyệt** (2026-12-12). Chưa có mã. Mục "Câu hỏi cần quyết" ở cuối là những chỗ cần bạn chọn
-trước khi viết mã; mỗi câu có đề xuất.
+Trạng thái: **đã duyệt (2026-12-12, theo đề xuất cả bảy câu), đang làm.** PR 1 (lược đồ 0071 và hàm `identity`, metap #165) và PR 2
+(gói `pkg/auth/webauthn`, metap #166) xong; còn PR 3–6 ở mục 7. Mục 10 giữ lại làm hồ sơ các quyết định.
 
 ## 1. Mục tiêu và không mục tiêu
 
