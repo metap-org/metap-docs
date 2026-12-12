@@ -128,7 +128,7 @@ có thể còn là tên cũ. Nguồn sự thật là mã và test.
   REST skin over `UserAdminService`, called in-process with the caller authenticated by the same `web.authenticate` every route uses — so authentication (an API
   key of an admin service account), the admin check, last-admin guards, invitations and audit are the admin API's own; never reimplement a
   rule in the SCIM layer. Users only: list (`filter=userName eq "..."`), get, create (= invite by email), PUT/PATCH (`active` bool or "True"/"False",
-  `displayName`, `name.formatted`; `userName` immutable), delete; plus ServiceProviderConfig/ResourceTypes/Schemas. Not built: Groups, roles, bulk,
+  `displayName`, `name.formatted`; `userName` immutable), delete; plus ServiceProviderConfig/ResourceTypes/Schemas. **Groups (2026-12-12):** `/scim/v2/Groups` are the tenant-wide roles (id = the role's id, `displayName` = its name and immutable, members = holders; `GET`/`POST`/`PUT`/`PATCH`/`DELETE`; membership through `users.AssignRole/RevokeRole`, create/delete through `roles.Create/Delete`; roles scoped to a resource set are not groups). Not built: bulk,
   other filters.
 
 - **Support access (2026-11-20, roadmap 115 M10).** A tenant admin grants the vendor time-boxed access (`GrantSupportAccess{reason, role, hours}`;
