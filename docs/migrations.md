@@ -14,7 +14,7 @@
 
 | Bộ | Gồm gì | File | Lệnh | Sổ ghi |
 |---|---|---|---|---|
-| Nền (`metap`) | users, policies, cron, audit... | `metap/migrations/NNNN_x.sql` (+ `.down.sql` từ 0062), viết tay | `db-migrate`, hoặc `<service> migrate up` | `metap_go_migrations` |
+| Nền (`metap`) | users, policies, cron, audit... | `metap/migrations/NNNN_x.sql` + `.down.sql` (hiện là 0100-0103, đã gộp từ 0000-0073), viết tay | `db-migrate`, hoặc `<service> migrate up` | `metap_go_migrations` |
 | Entity của service | bảng, cột, index, khoá ngoại | trong repo service, **sinh ra** bằng `migrate generate` | `<service> migrate ...` | `metadata.metap_product_migrations` (khoá theo tên service) |
 | ClickHouse (`a-api`) | `security_events` | `waap/a-api/migrations/`, viết tay | `analytics-api migrate ...` | `<database>.schema_migrations` |
 
@@ -119,7 +119,19 @@ Lệnh **không tự backup**. `analytics-api migrate down` (ClickHouse) **chưa
 **Rollback không khôi phục dữ liệu.** `down` xoá cột và bảng mà migration đã tạo, cùng dữ liệu trong đó (file ghi
 `DELETES DATA`). Đổi kiểu ngược lại có thể fail, hoặc giữ giá trị đã bị đổi dạng (ví dụ `7` thành `7.0000`).
 
-Migration nền từ **0061 trở về trước không có file down**: không rollback được, muốn quay lại phải restore backup.
+Mọi migration nền đều có file down (bản cũ 0061 trở về trước không có, đã gộp đi: ADR-131). Quay lại `0` là gỡ hết bảng nền.
+
+### 4.3 DB đã migrate bằng bộ cũ (trước khi gộp 0000-0073 thành 0100-0103): làm **một lần**
+
+`db-migrate up`, `<service> migrate up|status` và `down --platform` từ chối DB này (`ErrLegacyHistory`). Backup rồi chạy:
+
+```
+db-migrate adopt            # hoặc: <service> migrate adopt
+```
+
+Lệnh chỉ nhận sổ `metap_go_migrations` đúng là 0000-0070 (v1.0.0) hoặc 0000-0073 với đúng checksum đã phát hành; nếu từ v1.0.0 nó chạy
+thêm phần 0071-0073; rồi thay sổ bằng 0100-0103 **không chạy lại schema**, trong một transaction. Chạy lại không làm gì. DB cũ hơn v1.0.0: nâng lên
+v1.0.0 (bản cũ) trước. Sổ của service (`metap_product_migrations`) không đổi.
 
 ## 5. Review file sinh ra
 
@@ -176,7 +188,7 @@ So với bảng thật nên bắt được cả hai trường hợp: entity đ�
 
 ## 9. Viết migration cho phần nền (`metap`)
 
-Thêm `migrations/NNNN_mo_ta.sql` **và** `NNNN_mo_ta.down.sql`. Test fail nếu file sau 0061 thiếu down. File nền luôn
+Thêm `migrations/NNNN_mo_ta.sql` **và** `NNNN_mo_ta.down.sql`. Test fail nếu thiếu down. Số tiếp theo là 0104. File nền luôn
 chạy trong transaction.
 
 Service phải khai trong code:
