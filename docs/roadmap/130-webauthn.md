@@ -127,7 +127,7 @@ Mã lỗi mới trong `errcode`: `webauthn_invalid`, `webauthn_not_enrolled`, `w
 
 Ghi chú khi làm khác bản thiết kế: khoá tenant `auth.webauthnEnabled` vào PR 4; HTTP Basic không đổi (nó đã từ chối tài khoản có yếu tố thứ hai qua
 `MFAEnabled`, nay tính cả khoá); `ResetMfa` xoá cả khoá nhờ `DisableMFA`; xác nhận lại của người chỉ có khoá dùng mã khôi phục (pha 1), pha 2 (xác nhận
-bằng WebAuthn) vẫn để sau.
+bằng WebAuthn) làm sau đó (2026-12-14): `/me/mfa/webauthn/assertion[/options]` cấp token `wap_…` dùng một lần, 2 phút, được `VerifyMFA` nhận ở mọi chỗ đòi mã.
 
 ## 8. Tương thích
 

@@ -99,6 +99,10 @@ dùng được ở `/auth/login/mfa`, kể cả khi tài khoản chỉ có khoá
 khoá qua `/auth/mfa/webauthn/setup/options` và `/confirm`, và nhận mã khôi phục một lần. Người đã đăng nhập quản lý khoá ở
 `/me/mfa/webauthn/*` (thêm hoặc gỡ cần mật khẩu và, nếu đã có yếu tố thứ hai, một mã).
 
+Xác nhận lại bằng khoá: người đã đăng nhập gọi `POST /me/mfa/webauthn/assertion/options`, trình duyệt ký bằng `navigator.credentials.get`, rồi
+`POST /me/mfa/webauthn/assertion` trả token `wap_…` (một lần, 2 phút, chỉ lưu băm). Token được điền vào ô `code`/`mfaCode` của thao tác nhạy cảm kế tiếp (tắt hai bước,
+tạo lại mã khôi phục, thêm hoặc gỡ khoá, xoá workspace); `VerifyMFA` nhận nó như một mã, chỉ cho tài khoản có khoá.
+
 Cấu hình: `WEBAUTHN_RP_ID` (mặc định: host của `PublicAppURL`), `WEBAUTHN_ORIGINS` (mặc định: origin của `PublicAppURL`), `WEBAUTHN_RP_NAME`;
 không có RP ID thì tính năng tắt (501 `webauthn_disabled`). **Đổi RP ID làm mọi khoá đã đăng ký vô dụng**, nên đặt một lần. Một tenant tắt được bằng
 khoá `auth.webauthnEnabled`. Một khoá chỉ chống lừa đảo khi origin đúng: RP ID là miền cha thì mọi subdomain dùng chung khoá.
