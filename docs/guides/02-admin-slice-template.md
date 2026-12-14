@@ -10,11 +10,11 @@ lớp riêng, và sửa một chỗ khi cần tuỳ biến. Bốn slice đầu t
 |---|---|---|---|
 | `types.go` | DTO vào/ra, chỉ struct. **Tên và tag giữ đúng như OpenAPI đang hiển thị** (huma lấy tên schema từ tên kiểu Go), nên golden `api.golden.json` không đổi | stdlib | không cần |
 | `rules.go` | Quyết định thuần: validate, tính hạn, dựng view, chọn cái giữ lại. Không I/O | stdlib, kiểu miền (`identity`) | **unit, theo bảng** |
-| `pgstore.go` | Adapter Postgres của `Repository`; bọc `identity.*` hoặc SQL. Có `var _ MFARepository = (*PgStore)(nil)` (tên interface theo slice: `MFARepository`, `UserRepository`, `SignInRepository`..., để tìm một lần ra đúng một chỗ khai báo) để compiler kiểm | `pgx`, `identity` | **integration** (contract) |
+| `pgrepository.go` | Adapter Postgres của interface `<Slice>Repository`; bọc `identity.*` hoặc SQL. Tên theo slice (`PgMFARepository`, `PgUserRepository`, `PgSignInRepository`...) để tìm một lần ra đúng một chỗ khai báo, và có `var _ MFARepository = (*PgMFARepository)(nil)` để compiler kiểm | `pgx`, `identity` | **integration** (contract) |
 | `service.go` | Gồm **`<Slice>Repository`** (port: interface nhỏ mà service cần, khai báo ngay trên `Service` vì phía dùng sở hữu nó; ghi rõ lỗi nào mỗi hàm trả) và `Service`: chỉ điều phối (ai gọi (`kernel`), quy tắc, repo, ghi audit). Handler khoảng 30 dòng | `kernel`, `rules`, kiểu miền | **unit**, repository trong bộ nhớ |
 | `memstore_test.go` | Repository trong bộ nhớ cho test (cũng có `var _ MFARepository = (*memStore)(nil)`); đóng vai luôn phần còn lại của hệ thống (người, session tồn tại) | | |
-| `contract_test.go` | `runStoreContract`: những gì **mọi** Repository phải làm. Chạy trên memstore (unit) và pgstore (integration) | | |
-| `pgstore_postgres_test.go` | `//go:build integration`: chạy contract trên Postgres thật | | |
+| `contract_test.go` | `runStoreContract`: những gì **mọi** Repository phải làm. Chạy trên memstore (unit) và pgrepository (integration) | | |
+| `pgrepository_postgres_test.go` | `//go:build integration`: chạy contract trên Postgres thật | | |
 
 Mức truy cập và route **không** nằm trong slice: chúng ở `operationAccess` (`pkg/web/ops_admin.go`), một bảng duy nhất, có test.
 `pkg/web` chỉ decode, gọi service, bọc kết quả.
@@ -34,7 +34,7 @@ không vòng.
 
 ## Contract test: vì sao có
 
-Memstore và pgstore là hai bản cài đặt của cùng một port; nếu chỉ test service trên memstore thì hai bản có thể lệch mà không ai biết.
+Memstore và pgrepository là hai bản cài đặt của cùng một port; nếu chỉ test service trên memstore thì hai bản có thể lệch mà không ai biết.
 Contract là một bộ ca chạy trên cả hai. Nó đã bắt một giả định sai ngay ở slice đầu: store thật trả `en` (locale mặc định) khi chưa lưu gì,
 còn memstore ban đầu trả rỗng.
 
@@ -51,6 +51,6 @@ còn memstore ban đầu trả rỗng.
 
 ## Điều slice hiện chưa làm (có chủ đích)
 
-- Slice P3 không có memstore và contract test dùng chung (chỉ bốn slice P2 có); các test tích hợp cũ là lưới an toàn cho `pgstore`.
+- Slice P3 không có memstore và contract test dùng chung (chỉ bốn slice P2 có); các test tích hợp cũ là lưới an toàn cho `pgrepository`.
 - Tenant `DedicatedDb`: dữ liệu identity ở DB chung nên không cùng transaction với phần ghi `user_roles` của tenant; hai transaction nối bằng thứ tự (roadmap 122 §7).
 - `mfa` chỉ gồm phần của chính người dùng; admin đặt lại MFA của người khác là `users.ResetMfa`. `RegenerateRecoveryCodes` được audit (chủ dự án chốt 2026-11-24): entry nói là đã đổi, không bao giờ chứa mã.
