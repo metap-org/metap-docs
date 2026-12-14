@@ -103,6 +103,13 @@ Xác nhận lại bằng khoá: người đã đăng nhập gọi `POST /me/mfa/
 `POST /me/mfa/webauthn/assertion` trả token `wap_…` (một lần, 2 phút, chỉ lưu băm). Token được điền vào ô `code`/`mfaCode` của thao tác nhạy cảm kế tiếp (tắt hai bước,
 tạo lại mã khôi phục, thêm hoặc gỡ khoá, xoá workspace); `VerifyMFA` nhận nó như một mã, chỉ cho tài khoản có khoá.
 
+**Đăng nhập không mật khẩu bằng passkey (roadmap 131).** Người đã đăng ký khoá bằng `POST /me/mfa/webauthn/registration {"passkey": true}` (resident key và xác minh người dùng bắt buộc; cột
+`passwordless`) đăng nhập mà không gõ gì: `POST /auth/login/passkey/options` (không body, không phiên) cấp `{ceremonyId, options}` (trạng thái lưu ở `meta_webauthn_ceremonies` với `user_id` rỗng,
+một lần, 5 phút, trần 10 000 lượt chờ), trình duyệt gọi `navigator.credentials.get` (hỗ trợ `mediation: conditional`), rồi `POST /auth/login/passkey {ceremonyId, credential, tenantId?}`.
+Máy chủ biết tài khoản từ `userHandle` (id tài khoản), kiểm khoá có `passwordless` và đúng chủ, chữ ký, origin, RP ID, bộ đếm và cờ xác minh người dùng, rồi kết thúc ở `Issue`.
+Passkey là cả hai yếu tố nên **không có bước hai** (tenant bắt buộc MFA vẫn cấp phiên ngay); tenant SSO enforced chặn như mật khẩu (owner ngoại lệ); `auth.passkeyLoginEnabled` hoặc
+`auth.webauthnEnabled` tắt thì 403 `passkey_disabled`. Mọi từ chối xác minh là một mã `webauthn_invalid`.
+
 Cấu hình: `WEBAUTHN_RP_ID` (mặc định: host của `PublicAppURL`), `WEBAUTHN_ORIGINS` (mặc định: origin của `PublicAppURL`), `WEBAUTHN_RP_NAME`;
 không có RP ID thì tính năng tắt (501 `webauthn_disabled`). **Đổi RP ID làm mọi khoá đã đăng ký vô dụng**, nên đặt một lần. Một tenant tắt được bằng
 khoá `auth.webauthnEnabled`. Một khoá chỉ chống lừa đảo khi origin đúng: RP ID là miền cha thì mọi subdomain dùng chung khoá.
