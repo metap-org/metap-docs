@@ -91,6 +91,18 @@ SSO enforced; rồi `mfaGate` (đã đăng ký → `mfaRequired`; tenant đòi M
 vượt `auth.maxConcurrentSessions`, ký token mang `sid`. Chỉ service là issuer (`JWKS_KEYS_DIR`) mới ký; verifier trả
 501 `not_token_issuer` trước khi kiểm mật khẩu.
 
+**Bước hai bằng khoá bảo mật hoặc passkey (WebAuthn, roadmap 130).** `mfaRequired` kèm `mfaMethods` (`totp`, `webauthn`, `recovery`):
+`POST /auth/login/webauthn/options {mfaToken}` cấp `options` (trạng thái lưu ở `meta_webauthn_ceremonies`, dùng một lần, 5 phút), trình duyệt
+gọi `navigator.credentials.get`, rồi `POST /auth/login/webauthn {mfaToken, credential}` kiểm origin, RP ID, chữ ký và `sign_count`
+(đi lùi là `ErrCloned`) và kết thúc ở `Issue`. Sai thì `webauthn_invalid` và tính vào số lần thử của challenge (5 lần giết challenge). Mã khôi phục luôn
+dùng được ở `/auth/login/mfa`, kể cả khi tài khoản chỉ có khoá. Tenant bắt buộc MFA mà người dùng chưa có yếu tố nào (`mfaSetupRequired`) đăng ký
+khoá qua `/auth/mfa/webauthn/setup/options` và `/confirm`, và nhận mã khôi phục một lần. Người đã đăng nhập quản lý khoá ở
+`/me/mfa/webauthn/*` (thêm hoặc gỡ cần mật khẩu và, nếu đã có yếu tố thứ hai, một mã).
+
+Cấu hình: `WEBAUTHN_RP_ID` (mặc định: host của `PublicAppURL`), `WEBAUTHN_ORIGINS` (mặc định: origin của `PublicAppURL`), `WEBAUTHN_RP_NAME`;
+không có RP ID thì tính năng tắt (501 `webauthn_disabled`). **Đổi RP ID làm mọi khoá đã đăng ký vô dụng**, nên đặt một lần. Một tenant tắt được bằng
+khoá `auth.webauthnEnabled`. Một khoá chỉ chống lừa đảo khi origin đúng: RP ID là miền cha thì mọi subdomain dùng chung khoá.
+
 Cron (at-least-once):
 
 ```mermaid

@@ -1,7 +1,8 @@
 # 130. WebAuthn (khoá bảo mật và passkey) làm yếu tố thứ hai
 
-Trạng thái: **đã duyệt (2026-12-12, theo đề xuất cả bảy câu), đang làm.** PR 1 (lược đồ 0071 và hàm `identity`, metap #165) và PR 2
-(gói `pkg/auth/webauthn`, metap #166) xong; còn PR 3–6 ở mục 7. Mục 10 giữ lại làm hồ sơ các quyết định.
+Trạng thái: **đã làm xong phía backend (2026-12-14), chờ phát hành 1.1.0.** PR 1 (lược đồ 0071, metap #165), PR 2 (`pkg/auth/webauthn`, #166),
+PR 3 (quản lý khoá, #167), PR 4 (đăng nhập bằng khoá, #168), PR 5 (`mfaSetupRequired` bằng khoá, #170) đã vào `master`; PR 6 là tài liệu và bản phát hành.
+Còn lại cho người dùng: giao diện trong platform-ui (đăng ký, danh sách khoá, bước hai bằng `navigator.credentials`) và thử với khoá thật. Mục 10 giữ lại làm hồ sơ các quyết định.
 
 ## 1. Mục tiêu và không mục tiêu
 
@@ -121,7 +122,12 @@ Mã lỗi mới trong `errcode`: `webauthn_invalid`, `webauthn_not_enrolled`, `w
 3. **Quản lý khoá** (`/me/mfa/webauthn/*`, `GET /me/mfa`), audit, golden.
 4. **Đăng nhập bằng khoá** (`/auth/login/webauthn*`, `mfaMethods`), `ResetMfa`, HTTP Basic.
 5. **Đường `mfaSetupRequired` bằng khoá** và mã khôi phục nhận ở bước xác nhận lại.
-6. Tài liệu (`06-runtime`, `compatibility.md` thêm gói tầng 2, `CHANGELOG`), cập nhật kiểu của platform-ui; bản phát hành `1.x`.
+6. Tài liệu (`06-runtime`, `compatibility.md` thêm gói tầng 2, `CHANGELOG`), cập nhật kiểu của platform-ui; bản phát hành `1.x`. **Đã làm** (tài liệu và CHANGELOG
+   1.1.0); kiểu của platform-ui sinh bằng `pnpm generate:types` khi chạy backend, do chủ dự án làm theo quy ước giao diện.
+
+Ghi chú khi làm khác bản thiết kế: khoá tenant `auth.webauthnEnabled` vào PR 4; HTTP Basic không đổi (nó đã từ chối tài khoản có yếu tố thứ hai qua
+`MFAEnabled`, nay tính cả khoá); `ResetMfa` xoá cả khoá nhờ `DisableMFA`; xác nhận lại của người chỉ có khoá dùng mã khôi phục (pha 1), pha 2 (xác nhận
+bằng WebAuthn) vẫn để sau.
 
 ## 8. Tương thích
 
