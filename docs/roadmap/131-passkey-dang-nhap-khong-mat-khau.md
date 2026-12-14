@@ -1,6 +1,8 @@
 # 131. Đăng nhập không mật khẩu bằng passkey
 
-Trạng thái: **đã duyệt (2026-12-14, theo đề xuất cả tám câu ở mục 10), đang làm.** PR 1 chưa xong. Mục 10 giữ lại làm hồ sơ các quyết định.
+Trạng thái: **backend xong (2026-12-14), chờ phát hành 1.1.0.** PR 1 (lược đồ 0072, metap #173), PR 2 (đăng ký passkey, #174), PR 3 (đăng nhập, #175) đã vào `master`; PR 4 là
+tài liệu và CHANGELOG. Còn lại cho người dùng: giao diện platform-ui (đăng ký passkey, nút "đăng nhập bằng passkey", autofill `mediation: conditional`) và thử với thiết bị thật. Đã duyệt theo đề xuất cả tám câu
+ở mục 10, giữ lại làm hồ sơ. **Các chỗ làm khác bản thiết kế** nằm ở mục 11.
 Nối tiếp roadmap 130 (WebAuthn làm yếu tố thứ hai, đã xong và đã vào `master`): cùng bảng `meta_webauthn_credentials`, cùng gói
 `pkg/auth/webauthn`, cùng RP ID và origin.
 
@@ -124,3 +126,12 @@ Tài khoản chỉ có passkey (gỡ mật khẩu) và đường khôi phục ch
 - **Q6.** Cho gỡ mật khẩu khỏi tài khoản có passkey? **Đề xuất: chưa** (mục 9), để đặt lại mật khẩu vẫn là đường khôi phục duy nhất.
 - **Q7.** Trạng thái lượt đăng nhập lưu ở DB với trần hàng (D4), hay bọc kín và không lưu gì phía máy chủ? **Đề xuất: DB**, trần 10 000 hàng chờ; một lần dùng dễ bảo đảm hơn, và bảng đã có dọn hạn.
 - **Q8.** Khoá tenant `auth.passkeyLoginEnabled` mặc định `true`? **Đề xuất: có** (khớp `auth.webauthnEnabled`); tenant quản lý chặt tắt được.
+
+## 11. Khác với bản thiết kế khi làm (2026-12-14)
+
+- **D5 bỏ.** Không có `selectToken` và `/auth/login/passkey/tenant`: mỗi tài khoản hiện chỉ có một membership (một database một tenant), nên không bao giờ phải chọn tenant, và mã đó sẽ là mã chết. Tài khoản có nhiều
+  membership mà không nêu tenant (body `tenantId` hoặc `X-Tenant-ID`) nhận 403 `no_tenant_access`.
+- **D2.** Khi đăng ký passkey mà authenticator không xác minh người dùng, thư viện từ chối cả đăng ký (`webauthn_invalid`, không lưu gì) thay vì lưu khoá `passwordless=false`.
+- **D10 chưa làm.** Chưa ghi phương thức đăng nhập (`password`, `passkey`, `sso`) vào `meta_sessions` và audit; cần thêm cột, để sau nếu cần hiển thị trong danh sách phiên.
+- **D6.** Cổng SSO enforced dùng thẳng `RequirePasswordAllowed` (chưa đổi tên thành `RequireLocalSignInAllowed`).
+- Khoá `auth.webauthnEnabled=false` cũng tắt đăng nhập bằng passkey (403 `passkey_disabled`), như D8.
