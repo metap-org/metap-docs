@@ -10,9 +10,9 @@ lớp riêng, và sửa một chỗ khi cần tuỳ biến. Bốn slice đầu t
 |---|---|---|---|
 | `types.go` | DTO vào/ra, chỉ struct. **Tên và tag giữ đúng như OpenAPI đang hiển thị** (huma lấy tên schema từ tên kiểu Go), nên golden `api.golden.json` không đổi | stdlib | không cần |
 | `rules.go` | Quyết định thuần: validate, tính hạn, dựng view, chọn cái giữ lại. Không I/O | stdlib, kiểu miền (`identity`) | **unit, theo bảng** |
-| `pgstore.go` | Adapter Postgres của `Repository`; bọc `identity.*` hoặc SQL. Có `var _ Repository = (*PgStore)(nil)` để compiler kiểm | `pgx`, `identity` | **integration** (contract) |
-| `service.go` | Gồm **`Repository`** (port: interface nhỏ mà service cần, khai báo ngay trên `Service` vì phía dùng sở hữu nó; ghi rõ lỗi nào mỗi hàm trả) và `Service`: chỉ điều phối (ai gọi (`kernel`), quy tắc, repo, ghi audit). Handler khoảng 30 dòng | `kernel`, `rules`, kiểu miền | **unit**, repository trong bộ nhớ |
-| `memstore_test.go` | Repository trong bộ nhớ cho test (cũng có `var _ Repository = (*memStore)(nil)`); đóng vai luôn phần còn lại của hệ thống (người, session tồn tại) | | |
+| `pgstore.go` | Adapter Postgres của `Repository`; bọc `identity.*` hoặc SQL. Có `var _ MFARepository = (*PgStore)(nil)` (tên interface theo slice: `MFARepository`, `UserRepository`, `SignInRepository`..., để tìm một lần ra đúng một chỗ khai báo) để compiler kiểm | `pgx`, `identity` | **integration** (contract) |
+| `service.go` | Gồm **`<Slice>Repository`** (port: interface nhỏ mà service cần, khai báo ngay trên `Service` vì phía dùng sở hữu nó; ghi rõ lỗi nào mỗi hàm trả) và `Service`: chỉ điều phối (ai gọi (`kernel`), quy tắc, repo, ghi audit). Handler khoảng 30 dòng | `kernel`, `rules`, kiểu miền | **unit**, repository trong bộ nhớ |
+| `memstore_test.go` | Repository trong bộ nhớ cho test (cũng có `var _ MFARepository = (*memStore)(nil)`); đóng vai luôn phần còn lại của hệ thống (người, session tồn tại) | | |
 | `contract_test.go` | `runStoreContract`: những gì **mọi** Repository phải làm. Chạy trên memstore (unit) và pgstore (integration) | | |
 | `pgstore_postgres_test.go` | `//go:build integration`: chạy contract trên Postgres thật | | |
 
