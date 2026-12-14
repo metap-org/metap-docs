@@ -1,6 +1,6 @@
 # 131. Đăng nhập không mật khẩu bằng passkey
 
-Trạng thái: **bản thiết kế, chờ duyệt (2026-12-14).** Chưa có mã. Mục 10 liệt kê các câu cần chủ dự án quyết; mỗi câu có đề xuất.
+Trạng thái: **đã duyệt (2026-12-14, theo đề xuất cả tám câu ở mục 10), đang làm.** PR 1 chưa xong. Mục 10 giữ lại làm hồ sơ các quyết định.
 Nối tiếp roadmap 130 (WebAuthn làm yếu tố thứ hai, đã xong và đã vào `master`): cùng bảng `meta_webauthn_credentials`, cùng gói
 `pkg/auth/webauthn`, cùng RP ID và origin.
 
