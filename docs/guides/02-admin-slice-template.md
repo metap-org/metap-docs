@@ -10,11 +10,10 @@ lớp riêng, và sửa một chỗ khi cần tuỳ biến. Bốn slice đầu t
 |---|---|---|---|
 | `types.go` | DTO vào/ra, chỉ struct. **Tên và tag giữ đúng như OpenAPI đang hiển thị** (huma lấy tên schema từ tên kiểu Go), nên golden `api.golden.json` không đổi | stdlib | không cần |
 | `rules.go` | Quyết định thuần: validate, tính hạn, dựng view, chọn cái giữ lại. Không I/O | stdlib, kiểu miền (`identity`) | **unit, theo bảng** |
-| `store.go` | Port: interface nhỏ mà service cần, khai báo ở phía dùng. Ghi rõ lỗi nào mỗi hàm trả | `context`, `uuid`, kiểu miền | qua contract test |
-| `pgstore.go` | Adapter Postgres của port; bọc `identity.*` hoặc SQL | `pgx`, `identity` | **integration** (contract) |
-| `service.go` | Chỉ điều phối: ai gọi (`kernel`), quy tắc, store, ghi audit. Handler khoảng 30 dòng | `kernel`, port, `rules` | **unit**, store trong bộ nhớ |
-| `memstore_test.go` | Store trong bộ nhớ cho test; đóng vai luôn phần còn lại của hệ thống (người, session tồn tại) | | |
-| `contract_test.go` | `runStoreContract`: những gì **mọi** Store phải làm. Chạy trên memstore (unit) và pgstore (integration) | | |
+| `pgstore.go` | Adapter Postgres của `Repository`; bọc `identity.*` hoặc SQL. Có `var _ MFARepository = (*PgStore)(nil)` (tên interface theo slice: `MFARepository`, `UserRepository`, `SignInRepository`..., để tìm một lần ra đúng một chỗ khai báo) để compiler kiểm | `pgx`, `identity` | **integration** (contract) |
+| `service.go` | Gồm **`<Slice>Repository`** (port: interface nhỏ mà service cần, khai báo ngay trên `Service` vì phía dùng sở hữu nó; ghi rõ lỗi nào mỗi hàm trả) và `Service`: chỉ điều phối (ai gọi (`kernel`), quy tắc, repo, ghi audit). Handler khoảng 30 dòng | `kernel`, `rules`, kiểu miền | **unit**, repository trong bộ nhớ |
+| `memstore_test.go` | Repository trong bộ nhớ cho test (cũng có `var _ MFARepository = (*memStore)(nil)`); đóng vai luôn phần còn lại của hệ thống (người, session tồn tại) | | |
+| `contract_test.go` | `runStoreContract`: những gì **mọi** Repository phải làm. Chạy trên memstore (unit) và pgstore (integration) | | |
 | `pgstore_postgres_test.go` | `//go:build integration`: chạy contract trên Postgres thật | | |
 
 Mức truy cập và route **không** nằm trong slice: chúng ở `operationAccess` (`pkg/web/ops_admin.go`), một bảng duy nhất, có test.
@@ -30,7 +29,7 @@ không vòng.
 ## Luật (depguard, `.golangci.yml`)
 
 - `rules.go` không import `pgx` và `net/http` (nói mã HTTP qua `kernel.StatusBadRequest`, `StatusConflict`, ...).
-- `service.go` không import `pgx`: chỉ chạm DB qua `Store`.
+- `service.go` không import `pgx`: chỉ chạm DB qua `Repository`.
 - Tầng ứng dụng không import transport (`httpapi`, huma, router): luật có từ roadmap 118.
 
 ## Contract test: vì sao có
@@ -44,11 +43,11 @@ còn memstore ban đầu trả rỗng.
 - **Slice không import nhau.** Cái cần ở slice khác là một interface nhỏ nhận trong `New` (`users.Owners`, `ssoconfig.OwnerOf`), do `admin/wiring.go` thoả mãn. Kiểu dùng chung thì để ở `kernel`
   và `admin` giữ bí danh (`type Empty = kernel.Empty`), để tên schema OpenAPI không đổi.
 - **Audit nguyên tử là mặc định.** `service` gọi `deps.Change`, `ChangeNew`, `ChangeInTenant` hoặc `ChangeInTenantNew`; có `Sink` thì thay đổi và entry cùng một transaction, không thì "đổi rồi ghi".
-  Store nhận `ctx` và (với DB chung) dùng `kernel.IdentityDB` nên tham gia transaction của unit.
+  Repository nhận `ctx` và (với DB chung) dùng `kernel.IdentityDB` nên tham gia transaction của unit.
 - **Trong một change: không mở DB riêng của tenant, không gọi mạng, không ghi cache trước commit** (§9). Đặt phần đó trước hoặc sau change; ví dụ `owner.CompleteRecovery` gán role admin *trước* change.
 - **Test của `service` dùng fake viết tay** có `auditSpy` (implements `audit.Store`) và `kernel.Deps{IsSupport: ...}` để khỏi chạm DB. Fake không có transaction: kiểm "không ghi audit khi lỗi", còn rollback thật
   để test tích hợp.
-- **Slice có nhiều chỗ chạm identity** (như `users`) vẫn một `Store` rộng, chia theo nhóm trong file; nếu ngày nào quá to thì tách interface theo nhóm như `signin` (`People`, `Sessions`, ...).
+- **Slice có nhiều chỗ chạm identity** (như `users`) vẫn một `Repository` rộng, chia theo nhóm trong file; nếu ngày nào quá to thì tách interface theo nhóm như `signin` (`People`, `Sessions`, ...).
 
 ## Điều slice hiện chưa làm (có chủ đích)
 
