@@ -11,7 +11,7 @@ Chính sách tương thích, golden OpenAPI, `CLAUDE.md` rút còn ~40 KB (ghi c
 (`roleClaim`/`roleMap`), giới hạn phiên đồng thời (`auth.maxConcurrentSessions`), niêm phong TOTP secret (`SECRETS_ENCRYPTION_KEYS`). Đã kiểm end-to-end
 waap bằng docker compose.
 
-**Cho v1.1.0 (2026-12-14 đến 2026-12-15, chờ tag).**
+**v1.1.0 (phát hành 2026-12-15).** Đã ghim cho waap (#131) và tenant-manager (#20).
 - **WebAuthn làm yếu tố thứ hai** (roadmap 130, metap PR 1–6) và **xác nhận lại bằng khoá** (#172).
 - **Đăng nhập không mật khẩu bằng passkey** (roadmap 131, #173–#176); tám câu hỏi đã quyết, xem mục 10 của 131.
 - **Chính sách khoá theo tenant:** `auth.webauthnAllowSyncedKeys`, `auth.webauthnAllowedAaguids` (#185).
@@ -32,8 +32,8 @@ sau signup lỗi, mặc định tắt (`TENANT_DROP_AFTER_SECONDS`, #18). `resol
 
 ## Còn mở
 
-- **Phát hành v1.1.0:** e2e đã xanh trên `e00687c`; chờ chủ dự án push tag. Sau tag: ghim `v1.1.0` cho waap (#131) và tenant-manager (#20), hai PR nháp đã
-  kiểm build, test và đường `adopt`; mỗi DB đang chạy backup rồi chạy `db-migrate adopt` một lần trước khi khởi động bản mới.
+- **Nâng DB lên 1.1.0:** mỗi DB đang chạy của waap và tenant-manager backup rồi chạy `db-migrate adopt` một lần trước khi khởi động bản mới (bản mới
+  từ chối DB cũ cho đến khi đó).
 - **Thử trên trình duyệt** giao diện khoá bảo mật, passkey và chính sách khoá (chưa ai thử bằng khoá thật).
 - **Tenancy nhiều tenant phía sản phẩm:** chưa có sản phẩm nhiều tenant nào nối `app.Options.Lifecycle` (cách nối: `07-deployment`); khi có, chạy thử xoá và
   huỷ workspace thật.
