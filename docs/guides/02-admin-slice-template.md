@@ -42,10 +42,11 @@ còn memstore ban đầu trả rỗng.
 
 - **Slice không import nhau.** Cái cần ở slice khác là một interface nhỏ nhận trong `New` (`users.Owners`, `ssoconfig.OwnerOf`), do `admin/wiring.go` thoả mãn. Kiểu dùng chung thì để ở `kernel`
   và `admin` giữ bí danh (`type Empty = kernel.Empty`), để tên schema OpenAPI không đổi.
-- **Audit nguyên tử là mặc định.** `service` gọi `deps.Change`, `ChangeNew`, `ChangeInTenant` hoặc `ChangeInTenantNew`; có `Sink` thì thay đổi và entry cùng một transaction, không thì "đổi rồi ghi".
+- **Mỗi lớp nhận đúng thứ nó dùng, không có struct chung.** `service.New(repo, gate, journal)`: `kernel.Gate` là cổng người gọi (`Admin`, `AdminDurable`), `kernel.Journal` ghi thay đổi cùng audit và đọc audit (`Change*`, `ListAudit`, `Now`); service chỉ nhận cái nó gọi (slice `account` không nhận gì, `settings` chỉ nhận `Journal`). `Pg<Slice>Repository` nhận `kernel.Databases` (pool dùng chung, router tenant, `WithTenantTx`) cùng giá trị cấu hình riêng nó cần (`PasswordPolicy`, `Lifecycle`). `kernel.Config` chỉ để `wiring.go` dựng ba thứ đó (`cfg.Gate()`, `cfg.Journal()`, `cfg.Databases()`).
+- **Audit nguyên tử là mặc định.** `service` gọi `journal.Change`, `ChangeNew`, `ChangeInTenant` hoặc `ChangeInTenantNew` (`kernel.Journal`); có `Sink` thì thay đổi và entry cùng một transaction, không thì "đổi rồi ghi".
   Repository nhận `ctx` và (với DB chung) dùng `kernel.IdentityDB` nên tham gia transaction của unit.
 - **Trong một change: không mở DB riêng của tenant, không gọi mạng, không ghi cache trước commit** (§9). Đặt phần đó trước hoặc sau change; ví dụ `owner.CompleteRecovery` gán role admin *trước* change.
-- **Test của `service` dùng fake viết tay** có `auditSpy` (implements `audit.Store`) và `kernel.Deps{IsSupport: ...}` để khỏi chạm DB. Fake không có transaction: kiểm "không ghi audit khi lỗi", còn rollback thật
+- **Test của `service` dùng fake viết tay** có `auditSpy` (implements `audit.Store`) và `kernel.Gate{IsSupport: ...}` và `kernel.Journal{Audit: ..., Clock: ...}` để khỏi chạm DB. Fake không có transaction: kiểm "không ghi audit khi lỗi", còn rollback thật
   để test tích hợp.
 - **Slice có nhiều chỗ chạm identity** (như `users`) vẫn một `Repository` rộng, chia theo nhóm trong file; nếu ngày nào quá to thì tách interface theo nhóm như `signin` (`People`, `Sessions`, ...).
 
