@@ -15,5 +15,5 @@
 | # | Mức | Nội dung | Xử lý |
 |---|---|---|---|
 | 1 | Thấp–trung bình | `ErrCloned` (bộ đếm chữ ký đi lùi, khoá có thể bị sao chép) bị trả như một assertion sai và không để lại dấu vết nào. | Đã ghi log cảnh báo kèm account id ở ba đường (passkey, yếu tố thứ hai, step-up), metap #184. |
-| 2 | Thấp | `UseWebAuthnKey` ghi đè `sign_count` không điều kiện; hai assertion song song cùng đọc bộ đếm cũ đều qua. | Chưa sửa: nhiều authenticator luôn báo 0 nên điều kiện `sign_count < $3` phải cho phép 0; ghi lại để làm cùng lần chỉnh bộ đếm sau. |
-| 3 | Thấp | `PasskeyOptions` ghi một dòng cho mỗi lần gọi ẩn danh, trần toàn cục 10 000 (`MaxAnonymousCeremonies`) trong 5 phút. Botnet vượt giới hạn theo IP có thể làm đầy trần và khiến mọi người nhận `service_busy` đến khi hết hạn. | Chưa sửa: cần giới hạn theo IP cho riêng route này hoặc trần theo IP; quyết định của chủ dự án. |
+| 2 | Thấp | `UseWebAuthnKey` ghi đè `sign_count` không điều kiện; hai assertion song song cùng đọc bộ đếm cũ đều qua. | Đã sửa (metap #190): câu `UPDATE` đòi bộ đếm tăng (hoặc bằng 0 với khoá không giữ bộ đếm), không thì `ErrStaleSignCount`, trả như khoá bị sao chép và ghi log. |
+| 3 | Thấp | `PasskeyOptions` ghi một dòng cho mỗi lần gọi ẩn danh, trần toàn cục 10 000 trong 5 phút; làm đầy trần thì mọi người nhận `service_busy`. | Đã sửa (metap #190): vượt trần thì bỏ lượt cũ nhất thay vì từ chối lượt mới; một đợt gọi dồn chỉ làm chậm, không khoá được passkey của mọi người. `service_busy` bỏ. |
