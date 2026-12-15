@@ -32,6 +32,16 @@ hoặc bỏ nằm ở [dropped.md](dropped.md) kèm lý do ngắn. Mã `ADR-NNN`
   schema, chỉ kiểm tra và từ chối khởi động nếu thiếu (`ErrSchemaNotReady`). `<service> migrate generate`
   sinh up/down từ `schema.snapshot.json` (không cần DB); `migrate up/down/status/baseline` chạy. Migration nền
   tảng sau 0061 phải có `.down.sql` (test bắt buộc). `reconciler.Reconcile` chỉ cho test/tool. Xem `../../migrations.md`.
+- **ADR-131. Gộp migration nền 0000-0073 thành 0100-0103, nâng cấp bằng `adopt`** (2026-12-14, theo yêu cầu của chủ dự án).
+  74 file đã phình qua nhiều đợt (drizzle, schema `metadata`/`control`, tenant_id, rồi bỏ hết) và không replay được
+  vào một schema, trong khi chỉ v1.0.0 được phát hành. Bốn file theo chủ đề (tài khoản và quyền, xác thực, audit và công việc
+  nền, metadata và nội dung), mỗi file có down, dựng đúng schema cũ (đối chiếu bằng `pg_dump` hai bộ). **Đây là ngoại lệ có chủ ý của
+  cam kết "migration đã phát hành không sửa"** (`compatibility.md`), nên đi kèm đường nâng cấp: DB cũ bị `RunFS`/`Require`/`Rollback`
+  từ chối (`ErrLegacyHistory`) cho tới khi chạy **một lần** `db-migrate adopt` (hoặc `<service> migrate adopt`), lệnh này chỉ nhận
+  sổ đúng là 0000-0070 (v1.0.0) hoặc 0000-0073 với **đúng checksum đã phát hành**, chạy phần 0071-0073 nếu từ v1.0.0, rồi thay sổ
+  bằng 0100-0103 trong một transaction mà không chạy lại schema. DB cũ hơn v1.0.0 nâng lên v1.0.0 trước. Từ đây mọi migration nền có down
+  (`PlatformBaseline = 0`) và đánh số tiếp từ 0104. Đánh đổi: bảng checksum cũ (74 dòng) nằm trong mã (`legacy_checksums.go`) và phần delta
+  0071-0073 trong `pkg/db/migrate/legacy/` cho tới khi không còn DB nào ở lịch sử cũ; xoá chúng cùng `adopt` ở bản major kế tiếp.
 - **ADR-127. Entity ảo trên kho dữ liệu metap không sở hữu** (Mongo, ClickHouse, service khác): khai báo bằng
   code, phục vụ bởi `pkg/virtual` qua `virtual.Repository` với `scope.Scope` bắt buộc. Adapter làm việc của
   `PlanList` (filter lạ → 400, giới hạn limit, capability thiếu → 400). Quyền khai tường minh

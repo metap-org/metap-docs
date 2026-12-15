@@ -13,7 +13,7 @@ những gì tài liệu này hứa; thay đổi phá vỡ phải đợi `v2.0.0`
 | **Phong bao lỗi** `{"error":{"code","message",…}}` và các mã trong `pkg/kit/errcode` | Một mã đã phát hành không đổi nghĩa và không bị bỏ; có thể thêm mã mới. | `errcode`, test từng route |
 | **Metadata thực thể** (`metadata.EntityDefinition`, DSL `pkg/metadata/dsl.go`, JQL) | Một định nghĩa hợp lệ ở 1.x vẫn hợp lệ và cho cùng hành vi. | `pkg/metadata` tests |
 | **Go API tầng 1** (mục 2) | Theo semver của Go: không xoá hay đổi chữ ký ký hiệu xuất. | `go vet`, build của repo hạ nguồn trong CI |
-| **Lược đồ DB của nền tảng** (`migrations/`) | Chỉ tiến, mỗi migration có `.down.sql`, migration đã phát hành không sửa; mọi thay đổi có đường nâng cấp tài liệu hoá. | `TestTheBaselineHoldsWhatTheMigrationsBuild`, test `.down` |
+| **Lược đồ DB của nền tảng** (`migrations/`) | Chỉ tiến, mỗi migration có `.down.sql`, migration đã phát hành không sửa; mọi thay đổi có đường nâng cấp tài liệu hoá. Ngoại lệ duy nhất, có chủ ý: gộp 0000-0073 thành 0100-0103 ở 1.1.0 (ADR-131), nâng cấp bằng `db-migrate adopt`. | `TestTheBaselineHoldsWhatTheMigrationsBuild`, test `.down` |
 | **Cấu hình**: tên biến môi trường và khoá YAML | Không đổi tên hay đổi nghĩa trong 1.x; bỏ đi phải qua mục 4. | `config` tests |
 | **Hợp đồng giữa các dịch vụ**: claim JWT và JWKS, payload sự kiện (`"v"`), `/lifecycle` | Cộng thêm trường thì không tăng `v`; đổi tên hay bỏ trường thì tăng `v` và hỗ trợ cả hai trong một bản minor. | `events`, `TestTheLifecycleWireContract` |
 
