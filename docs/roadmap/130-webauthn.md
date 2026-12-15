@@ -139,6 +139,9 @@ bảng và chuyển cột khoá thử sai (có đường xuống). Gói `pkg/aut
 Đăng nhập không mật khẩu bằng passkey; xác nhận lại bằng WebAuthn cho mọi thao tác nhạy cảm; chính sách tenant "bắt buộc yếu tố chống lừa đảo"; danh sách
 cho phép AAGUID và attestation; quản lý khoá của người khác bởi admin.
 
+Tình trạng 2026-12-15: đăng nhập không mật khẩu (roadmap 131), xác nhận lại bằng khoá (metap #172) và danh sách cho phép AAGUID (#185) đã làm. Còn để sau:
+chính sách "bắt buộc yếu tố chống lừa đảo", attestation, admin quản lý khoá của người khác.
+
 ## 10. Câu hỏi cần quyết
 
 | # | Câu hỏi | Đề xuất |

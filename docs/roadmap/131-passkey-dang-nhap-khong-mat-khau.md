@@ -116,16 +116,21 @@ chữ ký Go tầng 1; `pkg/auth/webauthn` ở tầng 2 được phép đổi. `
 Tài khoản chỉ có passkey (gỡ mật khẩu) và đường khôi phục cho nó; username-first; chính sách "chỉ passkey không đồng bộ" hoặc "bắt buộc passkey" theo tenant; AAGUID allowlist và attestation;
 đăng nhập một chạm giữa nhiều tenant ghi nhớ thiết bị; passkey trong SSO.
 
-## 10. Câu cần chủ dự án quyết (đề xuất ở đầu mỗi dòng)
+Tình trạng 2026-12-15: "chỉ passkey không đồng bộ" và AAGUID allowlist đã làm (metap #185). Còn để sau: gỡ mật khẩu và đường khôi phục, username-first,
+"bắt buộc passkey" theo tenant, attestation, một chạm giữa nhiều tenant, passkey trong SSO.
 
-- **Q1.** Passkey (đã UV) thoả `auth.requireMfa` và bỏ bước hai? **Đề xuất: có** (hai yếu tố trong một thao tác; ép thêm mã chỉ làm mất lý do dùng passkey). Lựa chọn khác: vẫn bắt TOTP nếu tài khoản có.
-- **Q2.** Tenant SSO enforced có cho đăng nhập bằng passkey? **Đề xuất: không**, như mật khẩu (owner là ngoại lệ), vì SSO enforced nghĩa là mọi xác thực đi qua IdP.
-- **Q3.** Có làm username-first (gõ email rồi mới hỏi khoá, cho cả khoá không discoverable)? **Đề xuất: không**, vì lộ email nào có khoá và khoá cũ không đủ đảm bảo.
-- **Q4.** Cho passkey đồng bộ (iCloud, Google)? **Đề xuất: có**, hiển thị `backupEligible`/`backupState`; chính sách tenant "không đồng bộ" để sau.
-- **Q5.** Khoá đã đăng ký theo roadmap 130 có tự thành passkey không? **Đề xuất: không**, người dùng đăng ký lại qua đường passkey (khoá cũ chỉ là yếu tố thứ hai), vì không chắc chúng discoverable và đã xác minh người dùng.
-- **Q6.** Cho gỡ mật khẩu khỏi tài khoản có passkey? **Đề xuất: chưa** (mục 9), để đặt lại mật khẩu vẫn là đường khôi phục duy nhất.
-- **Q7.** Trạng thái lượt đăng nhập lưu ở DB với trần hàng (D4), hay bọc kín và không lưu gì phía máy chủ? **Đề xuất: DB**, trần 10 000 hàng chờ; một lần dùng dễ bảo đảm hơn, và bảng đã có dọn hạn.
-- **Q8.** Khoá tenant `auth.passkeyLoginEnabled` mặc định `true`? **Đề xuất: có** (khớp `auth.webauthnEnabled`); tenant quản lý chặt tắt được.
+## 10. Câu đã quyết (chủ dự án chọn "theo đề xuất", 2026-12-14; rà lại 2026-12-15)
+
+Cả tám câu đã làm theo đề xuất. Không còn câu nào mở.
+
+- **Q1.** Passkey đã xác minh người dùng thoả `auth.requireMfa`, không có bước hai. Đã làm (metap #175).
+- **Q2.** Tenant SSO enforced chặn passkey như mật khẩu, owner là ngoại lệ (`passkeyIssue` gọi `RequirePasswordAllowed`). Đã làm (#175).
+- **Q3.** Không làm username-first. Đã giữ: `/auth/login/passkey/options` không nhận email.
+- **Q4.** Cho passkey đồng bộ; `backupEligible`/`backupState` lưu và hiển thị. Phần "để sau" đã làm: chính sách tenant `auth.webauthnAllowSyncedKeys` và `auth.webauthnAllowedAaguids` (metap #185, giao diện platform-ui #41).
+- **Q5.** Khoá đăng ký theo roadmap 130 không tự thành passkey; đăng ký lại qua `{"passkey": true}`. Đã làm (#174).
+- **Q6.** Chưa cho gỡ mật khẩu; vẫn ở mục 9.
+- **Q7.** Trạng thái lượt đăng nhập lưu ở DB, trần 10 000 hàng chờ. **Đổi sau audit 132** (metap #190): vượt trần thì bỏ lượt cũ nhất thay vì trả `service_busy`, để một đợt gọi dồn không khoá được passkey của mọi người.
+- **Q8.** `auth.passkeyLoginEnabled` mặc định `true`. Đã làm (#175); bật tắt được trong tab Bảo mật của workspace (platform-ui #41).
 
 ## 11. Khác với bản thiết kế khi làm (2026-12-14)
 
