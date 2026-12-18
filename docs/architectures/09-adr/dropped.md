@@ -21,3 +21,4 @@ Mỗi dòng: cái gì bị bỏ, vì sao. Không giữ thiết kế cũ; cần x
 | Xoá tenant tự `DROP DATABASE` | Không hoàn tác được; là thao tác vận hành tường minh của `tenant-manager`. |
 | Quy trình agile, team charter, checklist frontend, tài liệu `why`, audit/feature spec cũ | Dự án nhỏ, không dùng; thông tin còn đúng đã vào ADR và CLAUDE.md. |
 | Demo CRM, Jira, 4 workflow chaos/benchmark/pentest từ thời Rust | Không còn người dùng; mất phủ kiểm thử có chủ đích. |
+| Màn admin low-code, màn Tenants, client GraphQL control-plane và `builderStore` trong `platform-ui` | Phục vụ `metap-lowcode` (lưu trữ) và GraphQL (đã bỏ, chỉ REST); không còn người dùng. Xoá 2026-12-18. |

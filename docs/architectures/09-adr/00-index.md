@@ -130,6 +130,8 @@ hoặc bỏ nằm ở [dropped.md](dropped.md) kèm lý do ngắn. Mã `ADR-NNN`
 
 - **ADR-FE. metap không có frontend.** `@metap/platform-ui` (`../platform-ui`) và `@metap/ui` (`../design-system`)
   là repo riêng. Phiên là cookie `HttpOnly` + cookie CSRF đọc được (mutation bằng cookie cần `X-CSRF-Token`);
-  401 = phiên đã hết. `/metadata/openapi.json` công khai; kiểu của platform-ui sinh từ đó, không sửa tay.
+  401 = phiên đã hết. `/metadata/openapi.json` công khai; kiểu metadata của platform-ui sinh từ đó, không sửa tay
+  (route `/admin/*` và `/auth/*` không nằm trong OpenAPI, kiểu viết tay cạnh hook). Chuẩn đầy đủ:
+  [guides/04-chuan-kien-truc-frontend.md](../../guides/04-chuan-kien-truc-frontend.md).
 - **ADR-SIB. Repo anh em (2026-12-05/08):** `../waap` là sản phẩm hạ nguồn thật duy nhất; `../tenant-manager`
   giữ tenancy; `../metap-lowcode` lưu trữ (không port); `metap-demo-crm`, `metap-demo-jira` bỏ.
