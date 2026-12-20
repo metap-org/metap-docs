@@ -30,11 +30,15 @@ waap bằng docker compose.
 **tenant-manager.** `WorkspaceLifecycle` qua REST và client; hợp đồng `/lifecycle` có test hai phía. Sweep xoá DB của tenant `deleted`, dọn cả DB mồ côi
 sau signup lỗi, mặc định tắt (`TENANT_DROP_AFTER_SECONDS`, #18). `resolve.Middleware` gắn tenant theo Host cho `/auth/login` (#19).
 
+**Frontend (2026-12-19, ADR-FE).** Chuẩn kiến trúc ở `guides/04-chuan-kien-truc-frontend.md`. Xoá màn low-code, Tenants và client GraphQL trong
+platform-ui; điều khiển thô chuyển sang atom của `@metap/ui` (`SelectableItem`, `Button` link/xs, `Chip`); tách các màn quá dài; sửa lỗi "A request is
+already pending" khi đăng nhập passkey (design-system #11, platform-ui #42, waap #154). Đã thử giao diện khoá bảo mật, passkey và chính sách khoá trên
+trình duyệt.
+
 ## Còn mở
 
-- **Nâng DB lên 1.1.0:** mỗi DB đang chạy của waap và tenant-manager backup rồi chạy `db-migrate adopt` một lần trước khi khởi động bản mới (bản mới
-  từ chối DB cũ cho đến khi đó).
-- **Thử trên trình duyệt** giao diện khoá bảo mật, passkey và chính sách khoá (chưa ai thử bằng khoá thật).
+- **Nâng DB lên 1.1.0:** mỗi DB đang chạy của tenant-manager (và mọi DB waap ngoài máy dev) backup rồi chạy `db-migrate adopt` một lần trước khi khởi
+  động bản mới. `adopt` chỉ nhận DB đã ở v1.0.0; DB dev của waap cũ hơn nên đã dựng lại ở v1.1.0.
 - **Tenancy nhiều tenant phía sản phẩm:** chưa có sản phẩm nhiều tenant nào nối `app.Options.Lifecycle` (cách nối: `07-deployment`); khi có, chạy thử xoá và
   huỷ workspace thật.
 
