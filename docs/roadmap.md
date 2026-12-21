@@ -11,6 +11,9 @@ Chính sách tương thích, golden OpenAPI, `CLAUDE.md` rút còn ~40 KB (ghi c
 (`roleClaim`/`roleMap`), giới hạn phiên đồng thời (`auth.maxConcurrentSessions`), niêm phong TOTP secret (`SECRETS_ENCRYPTION_KEYS`). Đã kiểm end-to-end
 waap bằng docker compose.
 
+**v1.2.0 (tag 2026-12-20; CHANGELOG ghi 2026-12-15).** Đã ghim cho waap (#155). `mail.Mailer.Send` gửi một email văn bản cho thông báo riêng của sản phẩm
+(waap dùng cho cảnh báo), kiểm địa chỉ trần. Cộng thêm, không có migration; tenant-manager vẫn ở 1.1.0, không bắt buộc nâng.
+
 **v1.1.0 (phát hành 2026-12-15).** Đã ghim cho waap (#131) và tenant-manager (#20).
 - **WebAuthn làm yếu tố thứ hai** (roadmap 130, metap PR 1–6) và **xác nhận lại bằng khoá** (#172).
 - **Đăng nhập không mật khẩu bằng passkey** (roadmap 131, #173–#176); tám câu hỏi đã quyết, xem mục 10 của 131.
