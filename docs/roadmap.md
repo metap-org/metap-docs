@@ -40,6 +40,8 @@ trình duyệt.
 
 ## Còn mở
 
+- **SSO nhiều kết nối** (`roadmap/133-sso-nhieu-ket-noi.md`): bản thiết kế chờ duyệt; nhiều IdP mỗi database, chọn theo tên miền email,
+  kết nối gắn với một phạm vi (account của waap). Câu hỏi mở Q1-Q5.
 - **Nâng DB lên 1.1.0:** mỗi DB đang chạy của tenant-manager (và mọi DB waap ngoài máy dev) backup rồi chạy `db-migrate adopt` một lần trước khi khởi
   động bản mới. `adopt` chỉ nhận DB đã ở v1.0.0; DB dev của waap cũ hơn nên đã dựng lại ở v1.1.0.
 - **Tenancy nhiều tenant phía sản phẩm:** chưa có sản phẩm nhiều tenant nào nối `app.Options.Lifecycle` (cách nối: `07-deployment`); khi có, chạy thử xoá và
