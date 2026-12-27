@@ -40,7 +40,7 @@ trình duyệt.
 
 ## Còn mở
 
-- **SSO nhiều kết nối** (`roadmap/133-sso-nhieu-ket-noi.md`): đã duyệt; PR 1 (migration 0110, đăng nhập theo kết nối, route cũ giữ làm bí danh) chờ review ở metap #240; nhiều IdP mỗi database, chọn theo tên miền email,
+- **SSO nhiều kết nối** (`roadmap/133-sso-nhieu-ket-noi.md`): đã duyệt; PR 1 (migration 0110, đăng nhập theo kết nối) đã merge ở metap #240, PR 2 (API `/admin/sso/connections*`, bắt buộc SSO theo tên miền) chờ review ở metap #241; nhiều IdP mỗi database, chọn theo tên miền email,
   kết nối gắn với một phạm vi (account của waap). Quyết định ở mục 10.
 - **Nâng DB lên 1.1.0:** mỗi DB đang chạy của tenant-manager (và mọi DB waap ngoài máy dev) backup rồi chạy `db-migrate adopt` một lần trước khi khởi
   động bản mới. `adopt` chỉ nhận DB đã ở v1.0.0; DB dev của waap cũ hơn nên đã dựng lại ở v1.1.0.
