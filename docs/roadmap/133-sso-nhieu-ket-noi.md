@@ -1,6 +1,6 @@
 # 133. SSO nhiều kết nối
 
-Trạng thái: **đã duyệt (2026-12-27), PR 1 đã merge (metap #240), PR 2 chờ review (metap #241).** Chủ dự án nhận cả năm đề xuất ở mục 10.
+Trạng thái: **đã duyệt (2026-12-27), PR 1 và PR 2 đã merge (metap #240, #241), PR 3 chờ review (metap #242).** Chủ dự án nhận cả năm đề xuất ở mục 10.
 
 ## 1. Vấn đề
 
@@ -123,9 +123,14 @@ Kết nối có `scope_type`/`scope_id` thì:
 
 ### 6.2. Người đã có trong tenant
 
-Một người đã là thành viên (ví dụ nhân viên phía vận hành có role toàn tenant) đăng nhập qua kết nối có phạm vi: tìm thấy theo email,
-gắn danh tính, đồng bộ role trong phạm vi. Role toàn tenant của họ không đổi. Điều này an toàn vì email chỉ khớp khi tên miền đã xác minh
-thuộc **chính kết nối đó** (mục 3.3), và tên miền đó do người quản trị phạm vi chứng minh sở hữu.
+Kết nối có phạm vi gặp một thành viên đã có (tìm theo email, tên miền đã xác minh thuộc chính kết nối đó): chỉ gắn danh tính khi **mọi**
+quyền của người đó đã nằm trong phạm vi này, nghĩa là không có role toàn tenant, không có role ở phạm vi khác, và không phải chủ tenant.
+Ngược lại thì đăng nhập bị từ chối (403), không gắn ai, và người đó vẫn đăng nhập theo cách cũ.
+
+Sửa lúc làm PR 3 (2026-12-27): bản đầu của mục này cho gắn cả người có role toàn tenant, với lý do tên miền do người quản trị phạm vi
+chứng minh. Chính điều đó là rủi ro: người quản trị một account kiểm soát DNS và IdP của tên miền mình, nên nếu một nhân viên vận hành
+(hay ai có role toàn tenant) dùng địa chỉ thuộc tên miền đó, IdP của account sẽ đăng nhập thành người đó và nhận quyền toàn tenant. Với
+luật hiện tại, kết nối có phạm vi không bao giờ cho nhiều hơn những gì admin của phạm vi đã làm được.
 
 ### 6.3. Ai quản trị kết nối có phạm vi
 
@@ -136,6 +141,12 @@ thuộc **chính kết nối đó** (mục 3.3), và tên miền đó do ngườ
   (`access.Admin`, `gate.Admin`). Cần thêm một mức "admin toàn tenant, hoặc `admin` trong phạm vi nêu trong request" vào `internal/access`
   và `kernel.Gate`, chỉ dùng cho các thao tác kết nối có phạm vi. Nó là phần rủi ro nhất của thiết kế, nên tách thành PR riêng (mục 9).
 - Kết nối có phạm vi **không được** `enforced` cho tên miền mà một kết nối toàn tenant cũng có (không xảy ra được, vì tên miền chỉ một chủ).
+- Như đã làm ở PR 3: mức `access.ScopeAdmin` chỉ mở cửa (admin toàn tenant, hoặc giữ `admin` trong một phạm vi nào đó); thao tác nào cũng
+  kiểm lại phạm vi của kết nối bằng `access.AdminOfScope`. Kết nối không thuộc phạm vi người gọi quản trị trả 404, không phải 403, để
+  admin một account không biết account khác có kết nối. Phạm vi cố định sau khi tạo. Mỗi phạm vi tối đa 3 kết nối (trong giới hạn 50).
+- Kết nối có phạm vi nhận một tên miền đã được gỡ khỏi kết nối khác thì phải chứng minh lại, với token mới: admin của phạm vi không thừa
+  hưởng bằng chứng người khác đã làm. Kết nối toàn tenant vẫn nhận lại bằng chứng như PR 2.
+- Chỉ chủ tenant bật được `enforced`, kể cả trên kết nối có phạm vi.
 
 ### 6.4. waap
 
