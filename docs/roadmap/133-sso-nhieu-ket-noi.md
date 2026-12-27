@@ -1,6 +1,6 @@
 # 133. SSO nhiều kết nối
 
-Trạng thái: **đã duyệt (2026-12-27), PR 1 và PR 2 đã merge (metap #240, #241), PR 3 chờ review (metap #242).** Chủ dự án nhận cả năm đề xuất ở mục 10.
+Trạng thái: **xong (2026-12-27), phát hành trong metap v1.4.0.** Cả năm PR đã merge: metap #240, #241, #242, platform-ui #59, waap #185. Giao diện chưa thử trên trình duyệt. Chủ dự án nhận cả năm đề xuất ở mục 10.
 
 ## 1. Vấn đề
 

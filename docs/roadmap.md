@@ -11,6 +11,11 @@ Chính sách tương thích, golden OpenAPI, `CLAUDE.md` rút còn ~40 KB (ghi c
 (`roleClaim`/`roleMap`), giới hạn phiên đồng thời (`auth.maxConcurrentSessions`), niêm phong TOTP secret (`SECRETS_ENCRYPTION_KEYS`). Đã kiểm end-to-end
 waap bằng docker compose.
 
+**v1.4.0 (tag 2026-12-27).** SSO nhiều kết nối (`roadmap/133-sso-nhieu-ket-noi.md`): một database có nhiều IdP OIDC/SAML, chọn theo tên miền
+email, kết nối có thể thuộc một phạm vi và do admin của phạm vi đó quản lý (metap #240, #241, #242; platform-ui #59; waap #185, mỗi account tự
+cấu hình SSO). Migration nền 0109 và 0110: chạy `db-migrate` trước khi khởi động bản mới. Các mục khác ở `CHANGELOG.md` của metap.
+Giao diện SSO chưa thử trên trình duyệt.
+
 **v1.2.0 (tag 2026-12-20; CHANGELOG ghi 2026-12-15).** Đã ghim cho waap (#155). `mail.Mailer.Send` gửi một email văn bản cho thông báo riêng của sản phẩm
 (waap dùng cho cảnh báo), kiểm địa chỉ trần. Cộng thêm, không có migration; tenant-manager vẫn ở 1.1.0, không bắt buộc nâng.
 
@@ -40,8 +45,6 @@ trình duyệt.
 
 ## Còn mở
 
-- **SSO nhiều kết nối** (`roadmap/133-sso-nhieu-ket-noi.md`): đã duyệt; PR 1 (migration 0110, đăng nhập theo kết nối) và PR 2 (API `/admin/sso/connections*`, bắt buộc SSO theo tên miền) đã merge ở metap #240, #241, PR 3 (kết nối có phạm vi, mức truy cập `scopeAdmin`) chờ review ở metap #242; nhiều IdP mỗi database, chọn theo tên miền email,
-  kết nối gắn với một phạm vi (account của waap). Quyết định ở mục 10.
 - **Nâng DB lên 1.1.0:** mỗi DB đang chạy của tenant-manager (và mọi DB waap ngoài máy dev) backup rồi chạy `db-migrate adopt` một lần trước khi khởi
   động bản mới. `adopt` chỉ nhận DB đã ở v1.0.0; DB dev của waap cũ hơn nên đã dựng lại ở v1.1.0.
 - **Tenancy nhiều tenant phía sản phẩm:** chưa có sản phẩm nhiều tenant nào nối `app.Options.Lifecycle` (cách nối: `07-deployment`); khi có, chạy thử xoá và
@@ -52,5 +55,6 @@ trình duyệt.
 - **Audit 129 #7:** route cron và dashboard sang typed operation.
 - **Middleware truy cập vẫn đọc `*State`** (`AccessGroups`, gate, `RequireAuth`, cùng `invokeDeclaredAction` và `entityAccess`): cần tra người gọi, quyền
   và metadata cùng lúc; tách là một quyết định thiết kế riêng.
+- **SSO:** đăng xuất một lần (SLO) và assertion SAML mã hoá.
 - **WebAuthn/passkey:** gỡ mật khẩu khỏi tài khoản chỉ có passkey, username-first, "bắt buộc passkey" hay "bắt buộc yếu tố chống lừa đảo" theo tenant,
   attestation, admin quản lý khoá của người khác, passkey trong SSO (mục 9 của roadmap 130 và 131).
