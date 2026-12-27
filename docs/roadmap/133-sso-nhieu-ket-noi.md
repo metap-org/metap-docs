@@ -1,6 +1,6 @@
 # 133. SSO nhiều kết nối
 
-Trạng thái: **đã duyệt (2026-12-27), đang làm PR 1.** Chủ dự án nhận cả năm đề xuất ở mục 10.
+Trạng thái: **đã duyệt (2026-12-27), PR 1 chờ review (metap #240).** Chủ dự án nhận cả năm đề xuất ở mục 10.
 
 ## 1. Vấn đề
 
