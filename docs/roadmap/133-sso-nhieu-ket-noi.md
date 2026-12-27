@@ -1,6 +1,6 @@
 # 133. SSO nhiều kết nối
 
-Trạng thái: **bản thiết kế, chờ chủ dự án duyệt (2026-12-26).** Chưa viết mã. Câu hỏi mở ở mục 10.
+Trạng thái: **đã duyệt (2026-12-27), đang làm PR 1.** Chủ dự án nhận cả năm đề xuất ở mục 10.
 
 ## 1. Vấn đề
 
@@ -196,15 +196,15 @@ SAML bị bỏ qua khi OIDC bật) thấy hai kết nối; SAML chỉ có tác d
 
 `pkg/auth/sso` ở tầng 2 nên đổi chữ ký được trong bản minor (ghi CHANGELOG).
 
-## 10. Câu hỏi mở (cần chủ dự án quyết)
+## 10. Quyết định (chủ dự án nhận đề xuất, 2026-12-27)
 
-- **Q1. Bắt buộc SSO theo tên miền (mục 5) thay cho theo tenant?** Đề xuất: có. Với tenant chỉ một kết nối phủ mọi tên miền thì không
+- **Q1 (Có.)** Bắt buộc SSO theo tên miền (mục 5) thay cho theo tenant?** Đề xuất: có. Với tenant chỉ một kết nối phủ mọi tên miền thì không
   khác hôm nay; với tenant nhiều nguồn người dùng thì đây là cách duy nhất có nghĩa.
-- **Q2. Admin trong phạm vi tự cấu hình kết nối của phạm vi (mục 6.3)?** Đề xuất: có, vì đó là lý do waap cần tính năng này. Rủi ro: một
+- **Q2 (Có.)** Admin trong phạm vi tự cấu hình kết nối của phạm vi (mục 6.3)?** Đề xuất: có, vì đó là lý do waap cần tính năng này. Rủi ro: một
   admin account cấu hình sai IdP chỉ ảnh hưởng account đó, và không thể giành tên miền người khác đã xác minh.
-- **Q3. Có nút chọn kết nối trên trang đăng nhập không?** Đề xuất: không ở đợt này; chọn theo tên miền email đủ cho mọi trường hợp đã biết,
+- **Q3 (Không.)** Có nút chọn kết nối trên trang đăng nhập không?** Đề xuất: không ở đợt này; chọn theo tên miền email đủ cho mọi trường hợp đã biết,
   và danh sách nút lộ ra tên khách hàng của sản phẩm nhiều khách.
-- **Q4. waap: dùng `waf.domains` đã xác minh làm chứng minh tên miền SSO cho account?** Đề xuất: chưa. Hai thứ có thời gian sống khác nhau
+- **Q4 (Chưa.)** waap: dùng `waf.domains` đã xác minh làm chứng minh tên miền SSO cho account?** Đề xuất: chưa. Hai thứ có thời gian sống khác nhau
   (zone gỡ đi thì domain được giải phóng, SSO thì không) và metap không biết `waf.domains`. Xem lại khi có người dùng thật phàn nàn phải
   xác minh hai lần.
-- **Q5. Giới hạn 50 kết nối mỗi database?** Đủ cho waap ở quy mô demo; sản phẩm nhiều khách thật cần số lớn hơn hoặc theo gói (plan).
+- **Q5 (50.)** Giới hạn 50 kết nối mỗi database?** Đủ cho waap ở quy mô demo; sản phẩm nhiều khách thật cần số lớn hơn hoặc theo gói (plan).
