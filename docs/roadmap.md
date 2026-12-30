@@ -45,8 +45,8 @@ trình duyệt.
 
 ## Còn mở
 
-- **Admin của một phạm vi tự gán người** (`roadmap/134-admin-pham-vi-gan-nguoi.md`): phần metap chờ duyệt và phát hành, rồi tới waap.
-- **`GET /tenant-users` lộ email của cả workspace** cho mọi người đăng nhập: cần quyết định cho sản phẩm có nhiều khách hàng trong một workspace.
+- **`GET /tenant-users` lộ email của cả workspace:** đã có `app.Options.PeopleScopes` (chưa phát hành): người không giữ vai trò trên cả workspace chỉ
+  thấy người trong các phạm vi sản phẩm trả về. waap nối vào khi có bản phát hành (chỉ thấy người cùng account).
 - **Nâng DB lên 1.1.0:** mỗi DB đang chạy của tenant-manager (và mọi DB waap ngoài máy dev) backup rồi chạy `db-migrate adopt` một lần trước khi khởi
   động bản mới. `adopt` chỉ nhận DB đã ở v1.0.0; DB dev của waap cũ hơn nên đã dựng lại ở v1.1.0.
 - **Tenancy nhiều tenant phía sản phẩm:** chưa có sản phẩm nhiều tenant nào nối `app.Options.Lifecycle` (cách nối: `07-deployment`); khi có, chạy thử xoá và
