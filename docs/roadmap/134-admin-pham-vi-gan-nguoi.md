@@ -35,6 +35,6 @@ Phạm vi nằm trong phạm vi khác (nhóm zone trong account) do sản phẩm
 ## Còn lại
 
 - Admin phạm vi biết được một địa chỉ đã có tài khoản hay chưa (`status` trong câu trả lời là `active` hay `invited`).
-- `GET /tenant-users` trả email của mọi người trong workspace cho bất kỳ ai đăng nhập. Có từ trước việc này, và không hợp với sản phẩm có
-  nhiều khách hàng trong một workspace: cần một quyết định riêng.
+- `GET /tenant-users` từng trả email của mọi người trong workspace cho bất kỳ ai đăng nhập. Đã xử lý bằng `app.Options.PeopleScopes`: sản phẩm
+  nói người gọi thấy người của những phạm vi nào; ai giữ vai trò trên cả workspace vẫn thấy tất cả.
 - Chưa giới hạn riêng số thư mời mỗi admin gửi; chỉ có giới hạn request chung.
