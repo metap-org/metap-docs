@@ -31,10 +31,11 @@ Phạm vi nằm trong phạm vi khác (nhóm zone trong account) do sản phẩm
 | D5 | Không tự gỡ vai trò `admin` của mình | Phạm vi luôn còn ít nhất một admin |
 | D6 | Phiên hỗ trợ của nhà cung cấp không thêm được người | Như mọi thao tác tạo quyền lâu dài |
 | D7 | Phạm vi không quản lý và phạm vi không tồn tại đều trả 403 | Không dò được id |
+| D8 | Trong 24 giờ, mỗi admin phạm vi gửi tối đa 50 lời mời (`INVITES_PER_ADMIN`), mỗi địa chỉ nhận tối đa 5 (`INVITES_PER_ADDRESS`); vượt thì 429 `invite_limit`. Admin của cả workspace không bị giới hạn | Không để một khách hàng dùng dịch vụ gửi thư hàng loạt tới người lạ, làm hại uy tín tên miền gửi thư |
 
 ## Còn lại
 
 - Admin phạm vi biết được một địa chỉ đã có tài khoản hay chưa (`status` trong câu trả lời là `active` hay `invited`).
 - `GET /tenant-users` từng trả email của mọi người trong workspace cho bất kỳ ai đăng nhập. Đã xử lý bằng `app.Options.PeopleScopes`: sản phẩm
   nói người gọi thấy người của những phạm vi nào; ai giữ vai trò trên cả workspace vẫn thấy tất cả.
-- Chưa giới hạn riêng số thư mời mỗi admin gửi; chỉ có giới hạn request chung.
+- Hạn mức lời mời (D8) tính theo từng admin, nên vài admin thông đồng vẫn gửi được nhiều hơn 50.
