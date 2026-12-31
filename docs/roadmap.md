@@ -43,10 +43,12 @@ platform-ui; điều khiển thô chuyển sang atom của `@metap/ui` (`Selecta
 already pending" khi đăng nhập passkey (design-system #11, platform-ui #42, waap #154). Đã thử giao diện khoá bảo mật, passkey và chính sách khoá trên
 trình duyệt.
 
+**Admin của một phạm vi tự quản lý người (2026-12-30, `roadmap/134-admin-pham-vi-gan-nguoi.md`).** `/admin/scope-members` mở cho admin của phạm vi
+(metap 1.6.0, waap #192). `app.Options.PeopleScopes` giới hạn `GET /tenant-users`, nên khách của account này không thấy email khách của account khác
+(metap 1.7.0, waap #193). Chưa thử trên trình duyệt.
+
 ## Còn mở
 
-- **`GET /tenant-users` lộ email của cả workspace:** đã có `app.Options.PeopleScopes` (chưa phát hành): người không giữ vai trò trên cả workspace chỉ
-  thấy người trong các phạm vi sản phẩm trả về. waap nối vào khi có bản phát hành (chỉ thấy người cùng account).
 - **Nâng DB lên 1.1.0:** mỗi DB đang chạy của tenant-manager (và mọi DB waap ngoài máy dev) backup rồi chạy `db-migrate adopt` một lần trước khi khởi
   động bản mới. `adopt` chỉ nhận DB đã ở v1.0.0; DB dev của waap cũ hơn nên đã dựng lại ở v1.1.0.
 - **Tenancy nhiều tenant phía sản phẩm:** chưa có sản phẩm nhiều tenant nào nối `app.Options.Lifecycle` (cách nối: `07-deployment`); khi có, chạy thử xoá và
